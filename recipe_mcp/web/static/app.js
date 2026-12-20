@@ -280,7 +280,7 @@ function renderHome() {
     m.innerHTML = `<div class="page"><div class="empty">
       <div class="art">${ic("bowl")}</div>
       <h2>Your cookbook is empty</h2>
-      <p>Start with ${d.examples} tried-and-tested staples (bread, pizza dough, pancakes, sauces…), write your own, or let Claude read one from a link.</p>
+      <p>Start with ${d.examples} tried-and-tested staples (bread, pizza dough, pancakes, sauces…) and a demo book, write your own, or let Claude read one from a link.</p>
       <div class="row">
         <button class="btn primary big" id="addStarters">${ic("book")} Add ${d.examples} starter recipes</button>
         <button class="btn big" id="eNew">${ic("plus")} New recipe</button>
@@ -1611,8 +1611,10 @@ function openSettings() {
         <span class="seg" id="stUnits">${[["as-written", "As written"], ["metric", "Grams"], ["us", "Cups"]].map(([k, l]) => `<button data-u="${k}" class="${s.units === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
       <div class="setrow"><div class="grow"><div class="t">Look</div></div>
         <span class="seg" id="stTheme">${[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button data-t="${k}" class="${theme === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
-      <div class="setrow"><div class="grow"><div class="t">Starter recipes</div><div class="s">Adds any of the ${d.examples} staples you don't have</div></div>
-        <button class="btn small" id="stStarters">${ic("book", "s")} Add them</button></div>
+      <div class="setrow"><div class="grow"><div class="t">Examples</div><div class="s" id="stExS">${d.examples_here
+        ? `${d.examples_here} example${d.examples_here === 1 ? " is" : "s are"} in your cookbook (recipes and a demo book). Remove them to keep only your own; examples you've changed stay.`
+        : `${d.examples} staple recipes and a demo book, for trying things out`}</div></div>
+        ${d.examples_here ? `<button class="btn small" id="stExRemove">${ic("trash", "s")} Remove examples</button>` : `<button class="btn small" id="stStarters">${ic("book", "s")} Add them</button>`}</div>
       <div class="setrow"><div class="grow"><div class="t">Recipe folder</div><div class="s" style="font-family:var(--mono);font-size:12px;word-break:break-all">${esc(d.data_dir)}/recipes</div></div></div>
     </div>
     <div class="dlg-f"><span class="grow">Cookbook ${esc(d.version)} · recipe-mcp</span><button class="btn primary" data-close>Done</button></div>`, () => {
@@ -1621,7 +1623,19 @@ function openSettings() {
     $("#stModel").onchange = async (e) => { await save({ model: e.target.value }, "Claude model changed"); renderChat(); };
     $$("#stUnits button").forEach((b) => (b.onclick = () => { $$("#stUnits button").forEach((x) => x.classList.toggle("on", x === b)); setUnits(b.dataset.u); }));
     $$("#stTheme button").forEach((b) => (b.onclick = () => { $$("#stTheme button").forEach((x) => x.classList.toggle("on", x === b)); setTheme(b.dataset.t); }));
-    $("#stStarters").onclick = async () => { try { const r = await api("/api/starters", { body: {} }); toast(r.added ? `Added ${r.added} recipes` : "You already have all of them"); refresh(); } catch (e) { fail(e); } };
+    const st = $("#stStarters");
+    if (st) st.onclick = async () => { try { const r = await api("/api/starters", { body: {} }); toast(r.added || r.books ? `Added ${r.added} recipes${r.books ? " and the demo book" : ""}` : "You already have all of them"); dlg.close(); await refresh(); } catch (e) { fail(e); } };
+    const rm = $("#stExRemove");
+    if (rm) rm.onclick = async () => {
+      try {
+        const r = await api("/api/examples/remove", { body: {} });
+        dlg.close();
+        if (S.route.name !== "home") nav("#/");
+        await refresh();
+        const what = [r.recipes && `${r.recipes} example recipe${r.recipes === 1 ? "" : "s"}`, r.books && "the demo book"].filter(Boolean).join(" and ");
+        toast(`Removed ${what || "the examples"}${r.kept ? ` · kept ${r.kept} you changed` : ""}`, { action: "Undo", ms: 12000, onAction: () => undoToken(r.undo, refresh) });
+      } catch (e) { fail(e); }
+    };
   });
 }
 
@@ -1756,6 +1770,8 @@ document.addEventListener("keydown", (e) => {
 async function refresh() {
   try { S.data = await api("/api/state"); } catch (e) { return; }
   $(".brand-sub") && ($(".brand-sub").textContent = `${S.data.recipes.length} recipe${S.data.recipes.length === 1 ? "" : "s"}`);
+  const bt = $('#sideTabs button[data-t="books"]');
+  if (bt) bt.innerHTML = `${ic("book", "s")} Books${S.data.books.length ? ` <span class="n">${S.data.books.length}</span>` : ""}`;
   renderList();
   if (S.route.name === "home") renderHome();
 }

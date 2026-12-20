@@ -1,0 +1,25 @@
+{
+  "id": "bread-at-altitude",
+  "title": "Bread at Altitude",
+  "subtitle": "A demo cookbook, made from the example recipes",
+  "author": "recipe-mcp",
+  "intro": "This is a demo book, to show how writing a cookbook works. Each recipe here is the book's own copy: edit it for print (headnote, status, editor notes) and the recipe in your collection stays as it is. Try Export to see the PDF, or remove the examples in Settings when you're ready to start your own.",
+  "style": {"units": "metric+us", "temperature": "c+f", "guidelines": "Weights first, cups in brackets. Short steps, one action each. Every bread gets a headnote."},
+  "chapters": [
+    {"title": "Loaves", "recipes": [
+      {"id": "no-knead-bread", "status": "ready",
+       "headnote": "The loaf for anyone who says they can't bake bread: four ingredients, one stir, and the night does the work."},
+      {"id": "sourdough-loaf", "status": "edited",
+       "headnote": "Slower and tangier. At altitude the dough rises faster, so watch the dough, not the clock.",
+       "editor_notes": "Check the bulk-ferment time against a test bake at 2850 m."}
+    ]},
+    {"title": "Pizza & pasta", "recipes": [
+      {"id": "pizza-dough", "status": "draft"},
+      {"id": "fresh-pasta", "status": "draft"}
+    ]},
+    {"title": "Something sweet", "recipes": [
+      {"id": "basic-muffins", "status": "draft"},
+      {"id": "chocolate-chip-cookies", "status": "draft"}
+    ]}
+  ]
+}

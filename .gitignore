@@ -33,3 +33,13 @@ TODO.local.md
 .idea/
 *.swp
 .DS_Store
+
+# your own cookbook never goes into git. It normally lives in ~/.local/share/recipe-mcp;
+# these catch it if RECIPE_MCP_DATA_DIR ever points at the project folder
+/recipes/
+/sessions/
+/books/
+/trash/
+/claude/
+cookbook.json
+cookbook.pid

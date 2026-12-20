@@ -40,6 +40,7 @@ from .. import display as view
 HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 EXAMPLES = HERE.parents[1] / "examples"
+DEMO_BOOKS = EXAMPLES / "books"
 VERSION = "0.2.0"
 
 
@@ -71,6 +72,7 @@ class Kitchen:
         self.port = 8765
         self.lan_ip: str | None = None
         self.seed_if_new()
+        self.seed_demo_books()
 
     def save_settings(self):
         tmp = self.settings_path.with_suffix(".tmp")
@@ -92,6 +94,98 @@ class Kitchen:
         self.settings["seeded"] = True
         self.save_settings()
         return n
+
+    def seed_demo_books(self):
+        """The demo book arrived after 0.2.0's first seeding: add it once, to a cookbook
+        that still has the example recipes and no books of its own."""
+        if self.settings.get("demo_books_seeded"):
+            return
+        if not self.books.list() and self.example_ids():
+            self.add_demo_books()
+        self.settings["demo_books_seeded"] = True
+        self.save_settings()
+
+    # -- examples (shipped with the app; the user's own recipes are never in the repo)
+    @staticmethod
+    def _example_files() -> dict[str, dict]:
+        out = {}
+        for f in sorted(EXAMPLES.glob("*.json")):
+            try:
+                r = json.loads(f.read_text())
+            except (OSError, json.JSONDecodeError):
+                continue
+            out[r.get("id") or slugify(r["name"])] = r
+        return out
+
+    def example_ids(self) -> list[str]:
+        """Example recipes still in the cookbook exactly as shipped (changed ones are yours)."""
+        keep = ("name", "ingredients", "steps", "servings", "notes")
+        ids = []
+        for rid, ex in self._example_files().items():
+            p = self.recipes.dir / f"{rid}.json"
+            try:
+                r = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if all(r.get(k) == ex.get(k) for k in keep):
+                ids.append(rid)
+        return ids
+
+    def demo_book_ids(self) -> list[str]:
+        """Demo books still as they were added."""
+        seeded = self.settings.get("demo_books", {})
+        out = []
+        for bid, stamp in seeded.items():
+            try:
+                if self.books.get(bid).get("updated_at") == stamp:
+                    out.append(bid)
+            except (KeyError, ValueError, OSError):
+                continue
+        return out
+
+    def add_demo_books(self) -> int:
+        n = 0
+        seeded = dict(self.settings.get("demo_books", {}))
+        for f in sorted(DEMO_BOOKS.glob("*.json")):
+            try:
+                d = json.loads(f.read_text())
+            except (OSError, json.JSONDecodeError):
+                continue
+            if any(b["title"] == d["title"] for b in self.books.list()):
+                continue
+            b = self.books.create(d["title"], subtitle=d.get("subtitle", ""), author=d.get("author", ""),
+                                  intro=d.get("intro", ""), style=d.get("style"),
+                                  chapters=[c["title"] for c in d["chapters"]])
+            for ci, ch in enumerate(d["chapters"]):
+                for item in ch["recipes"]:
+                    if not (self.recipes.dir / f"{item['id']}.json").exists():
+                        continue
+                    self.books.add_recipe(b["id"], item["id"], ci)
+                    patch = {k: item[k] for k in ("headnote", "status", "editor_notes") if k in item}
+                    if patch:
+                        self.books.update_recipe(b["id"], item["id"], patch)
+            seeded[b["id"]] = self.books.get(b["id"])["updated_at"]
+            n += 1
+        self.settings["demo_books"] = seeded
+        self.save_settings()
+        return n
+
+    def remove_examples(self) -> dict:
+        """Take out the untouched examples and demo book; returns counts and an undo token."""
+        rids, bids = self.example_ids(), self.demo_book_ids()
+        before: dict[str, str | None] = {}
+        for rid in rids:
+            p = self.recipes.dir / f"{rid}.json"
+            before[str(p.relative_to(self.data_dir))] = p.read_text(encoding="utf-8")
+        for bid in bids:
+            for p in self.books._book_dir(bid).rglob("*.json"):
+                before[str(p.relative_to(self.data_dir))] = p.read_text(encoding="utf-8")
+        for rid in rids:
+            (self.recipes.dir / f"{rid}.json").unlink(missing_ok=True)
+        for bid in bids:
+            self.books.delete(bid)
+        return {"recipes": len(rids), "books": len(bids), "undo": self.remember_undo(before),
+                "kept": sum(1 for rid in self._example_files() if (self.recipes.dir / f"{rid}.json").exists())}
 
     def add_starters(self) -> int:
         n = 0
@@ -306,6 +400,7 @@ async def state(request: Request):
         "data_dir": str(k.data_dir),
         "local": _is_local(request),
         "examples": len(list(EXAMPLES.glob("*.json"))),
+        "examples_here": len(k.example_ids()) + len(k.demo_book_ids()),
     })
 
 
@@ -404,8 +499,13 @@ async def undo(request: Request):
 
 
 async def starters(request: Request):
-    n = kitchen().add_starters()
-    return JSONResponse({"added": n})
+    k = kitchen()
+    n = k.add_starters()
+    return JSONResponse({"added": n, "books": k.add_demo_books()})
+
+
+async def examples_remove(request: Request):
+    return JSONResponse(kitchen().remove_examples())
 
 
 async def settings_post(request: Request):
@@ -997,6 +1097,7 @@ def create_app() -> Starlette:
         Route("/api/recipes/{rid}/duplicate", recipe_duplicate, methods=["POST"]),
         Route("/api/undo/{token}", undo, methods=["POST"]),
         Route("/api/starters", starters, methods=["POST"]),
+        Route("/api/examples/remove", examples_remove, methods=["POST"]),
         Route("/api/settings", settings_post, methods=["POST"]),
         Route("/api/share", share),
         Route("/api/cook", cook_start, methods=["POST"]),

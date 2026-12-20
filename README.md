@@ -47,8 +47,14 @@ ollama pull llama3.2       # or any model you like
 ./cookbook stop
 ```
 
-The first run sets up `.venv` if it's missing and adds the sixteen example
-recipes to an empty collection.
+The first run sets up `.venv` if it's missing. If your collection is empty, it
+also adds the sixteen example recipes and a demo book, *Bread at Altitude*.
+
+**Your own recipes stay out of git.** They live in `~/.local/share/recipe-mcp`
+(or wherever `RECIPE_MCP_DATA_DIR` points), not in this folder. When you're ready
+to start your own, use *Settings → Examples → Remove examples*. That takes out the
+examples you haven't changed and the demo book, with Undo. Examples you edited
+count as yours and stay.
 
 - **Browse and edit.** Search, tags, a readable recipe page, inline editing
   with autosave. Paste a whole ingredient list and it's split into rows.

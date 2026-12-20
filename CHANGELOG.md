@@ -20,6 +20,9 @@
 - **Export**: PDF (A5, 6×9 in, A4, Letter, with cover and contents), Markdown, and
   `.cookbook.zip` packages. Importing a package shows what's inside first, and
   you choose what happens to each duplicate.
+- **Demo content**: an empty cookbook starts with the 16 example recipes and a demo
+  book, *Bread at Altitude*. *Settings → Remove examples* clears the ones you
+  haven't changed, with Undo. Your own recipes are kept outside the project folder.
 - 12 MCP tools for books and packages (63 in all), and CLI commands `books`,
   `export`, `import-package` and `cookbook`.
 
