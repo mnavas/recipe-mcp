@@ -3,13 +3,33 @@
   "name": "Soft Scrambled Eggs",
   "servings": 2,
   "yield_unit": "serving",
-  "tags": ["breakfast", "eggs", "beginner"],
+  "tags": [
+    "breakfast",
+    "eggs",
+    "beginner"
+  ],
   "source": "Classic low-and-slow method",
   "ingredients": [
-    {"name": "egg", "amount": 4, "unit": "count"},
-    {"name": "butter", "amount": 15, "unit": "g"},
-    {"name": "milk", "amount": 30, "unit": "g"},
-    {"name": "table salt", "amount": 1, "unit": "g"}
+    {
+      "name": "eggs",
+      "amount": 4,
+      "unit": "count"
+    },
+    {
+      "name": "butter",
+      "amount": 1,
+      "unit": "tbsp"
+    },
+    {
+      "name": "milk",
+      "amount": 2,
+      "unit": "tbsp"
+    },
+    {
+      "name": "table salt",
+      "amount": 1,
+      "unit": "pinch"
+    }
   ],
   "steps": [
     "Beat the eggs with the milk and salt until uniform.",

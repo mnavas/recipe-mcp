@@ -3,14 +3,39 @@
   "name": "Classic Vinaigrette",
   "servings": 4,
   "yield_unit": "serving",
-  "tags": ["dressing", "sauce", "staple", "vegetarian"],
+  "tags": [
+    "dressing",
+    "sauce",
+    "staple",
+    "vegetarian"
+  ],
   "source": "Classic 3:1 oil-to-vinegar ratio",
   "ingredients": [
-    {"name": "olive oil", "amount": 45, "unit": "g"},
-    {"name": "red wine vinegar", "amount": 15, "unit": "g"},
-    {"name": "dijon mustard", "amount": 5, "unit": "g"},
-    {"name": "table salt", "amount": 1, "unit": "g"},
-    {"name": "black pepper", "amount": 1, "unit": "pinch"}
+    {
+      "name": "olive oil",
+      "amount": 3,
+      "unit": "tbsp"
+    },
+    {
+      "name": "red wine vinegar",
+      "amount": 1,
+      "unit": "tbsp"
+    },
+    {
+      "name": "dijon mustard",
+      "amount": 1,
+      "unit": "tsp"
+    },
+    {
+      "name": "table salt",
+      "amount": 0.25,
+      "unit": "tsp"
+    },
+    {
+      "name": "black pepper",
+      "amount": 1,
+      "unit": "pinch"
+    }
   ],
   "steps": [
     "Whisk the mustard, vinegar, salt and pepper together.",

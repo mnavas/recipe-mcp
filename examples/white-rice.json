@@ -3,12 +3,28 @@
   "name": "Stovetop White Rice",
   "servings": 4,
   "yield_unit": "serving",
-  "tags": ["rice", "side", "staple"],
-  "source": "Long-grain stovetop method, ~1:1.6 rice:water by weight",
+  "tags": [
+    "rice",
+    "side",
+    "staple"
+  ],
+  "source": "Long-grain stovetop method, 1 : 1½ rice to water by volume",
   "ingredients": [
-    {"name": "white rice", "amount": 200, "unit": "g"},
-    {"name": "water", "amount": 320, "unit": "g"},
-    {"name": "table salt", "amount": 3, "unit": "g"}
+    {
+      "name": "white rice",
+      "amount": 1,
+      "unit": "cup"
+    },
+    {
+      "name": "water",
+      "amount": 1.5,
+      "unit": "cup"
+    },
+    {
+      "name": "table salt",
+      "amount": 0.5,
+      "unit": "tsp"
+    }
   ],
   "steps": [
     "Rinse the rice under cold water until it runs mostly clear; drain.",
@@ -17,5 +33,5 @@
     "Off the heat, keep covered and rest 10 min.",
     "Fluff with a fork and serve."
   ],
-  "notes": "~1:1.6 rice:water by weight (200 g rice = about 1 cup). For softer rice go up to 360 g water."
+  "notes": "1 cup of rice to 1½ cups of water. For softer rice, add 2-3 tbsp more water."
 }

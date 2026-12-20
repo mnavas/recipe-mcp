@@ -3,13 +3,32 @@
   "name": "Sourdough Loaf",
   "servings": 1,
   "yield_unit": "loaf",
-  "tags": ["bread", "sourdough"],
+  "tags": [
+    "bread",
+    "sourdough"
+  ],
   "source": "example recipe shipped with recipe-mcp",
   "ingredients": [
-    {"name": "bread flour", "amount": 500, "unit": "g"},
-    {"name": "water", "amount": 350, "unit": "g"},
-    {"name": "sourdough starter", "amount": 100, "unit": "g"},
-    {"name": "salt", "amount": 10, "unit": "g"}
+    {
+      "name": "bread flour",
+      "amount": 500,
+      "unit": "g"
+    },
+    {
+      "name": "water",
+      "amount": 350,
+      "unit": "ml"
+    },
+    {
+      "name": "sourdough starter",
+      "amount": 100,
+      "unit": "g"
+    },
+    {
+      "name": "salt",
+      "amount": 10,
+      "unit": "g"
+    }
   ],
   "steps": [
     "Mix flour and water, rest 30 min (autolyse).",
@@ -20,5 +39,5 @@
     "Bake 20 min covered at 245C, then 20 min uncovered at 230C.",
     "Cool completely before slicing."
   ],
-  "notes": "70% hydration. Scale by target_weight_g for a bigger or smaller loaf."
+  "notes": "70% hydration. To make a bigger or smaller loaf, type the dough weight you want in the total-weight box."
 }

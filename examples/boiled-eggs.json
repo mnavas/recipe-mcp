@@ -3,11 +3,23 @@
   "name": "Boiled Eggs",
   "servings": 2,
   "yield_unit": "serving",
-  "tags": ["eggs", "beginner", "staple"],
+  "tags": [
+    "eggs",
+    "beginner",
+    "staple"
+  ],
   "source": "Timed from boiling water (large eggs)",
   "ingredients": [
-    {"name": "egg", "amount": 4, "unit": "count"},
-    {"name": "water", "amount": 1000, "unit": "g"}
+    {
+      "name": "eggs",
+      "amount": 4,
+      "unit": "count"
+    },
+    {
+      "name": "water",
+      "amount": 1,
+      "unit": "l"
+    }
   ],
   "steps": [
     "Bring a pan of water to a gentle boil.",

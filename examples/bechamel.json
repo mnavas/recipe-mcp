@@ -3,14 +3,39 @@
   "name": "Bechamel (White Sauce)",
   "servings": 4,
   "yield_unit": "serving",
-  "tags": ["sauce", "french", "staple", "vegetarian"],
+  "tags": [
+    "sauce",
+    "french",
+    "staple",
+    "vegetarian"
+  ],
   "source": "Classic mother sauce, equal butter and flour by weight",
   "ingredients": [
-    {"name": "butter", "amount": 50, "unit": "g"},
-    {"name": "all-purpose flour", "amount": 50, "unit": "g"},
-    {"name": "milk", "amount": 500, "unit": "g"},
-    {"name": "table salt", "amount": 3, "unit": "g"},
-    {"name": "nutmeg", "amount": 1, "unit": "pinch"}
+    {
+      "name": "butter",
+      "amount": 50,
+      "unit": "g"
+    },
+    {
+      "name": "all-purpose flour",
+      "amount": 50,
+      "unit": "g"
+    },
+    {
+      "name": "milk",
+      "amount": 500,
+      "unit": "ml"
+    },
+    {
+      "name": "table salt",
+      "amount": 0.5,
+      "unit": "tsp"
+    },
+    {
+      "name": "nutmeg",
+      "amount": 1,
+      "unit": "pinch"
+    }
   ],
   "steps": [
     "Melt the butter over medium heat; stir in the flour.",

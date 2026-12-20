@@ -3,16 +3,48 @@
   "name": "All-Purpose Stir-Fry Sauce",
   "servings": 4,
   "yield_unit": "serving",
-  "tags": ["sauce", "asian", "staple"],
+  "tags": [
+    "sauce",
+    "asian",
+    "staple"
+  ],
   "source": "Basic soy-garlic stir-fry sauce",
   "ingredients": [
-    {"name": "soy sauce", "amount": 60, "unit": "g"},
-    {"name": "water", "amount": 60, "unit": "g"},
-    {"name": "honey", "amount": 15, "unit": "g"},
-    {"name": "cornstarch", "amount": 8, "unit": "g"},
-    {"name": "sesame oil", "amount": 5, "unit": "g"},
-    {"name": "garlic", "amount": 2, "unit": "clove"},
-    {"name": "ginger", "amount": 10, "unit": "g"}
+    {
+      "name": "soy sauce",
+      "amount": 4,
+      "unit": "tbsp"
+    },
+    {
+      "name": "water",
+      "amount": 4,
+      "unit": "tbsp"
+    },
+    {
+      "name": "honey",
+      "amount": 1,
+      "unit": "tbsp"
+    },
+    {
+      "name": "cornstarch",
+      "amount": 1,
+      "unit": "tbsp"
+    },
+    {
+      "name": "sesame oil",
+      "amount": 1,
+      "unit": "tsp"
+    },
+    {
+      "name": "garlic",
+      "amount": 2,
+      "unit": "clove"
+    },
+    {
+      "name": "fresh ginger, grated",
+      "amount": 1,
+      "unit": "tbsp"
+    }
   ],
   "steps": [
     "Whisk the cornstarch into the water until no lumps remain.",

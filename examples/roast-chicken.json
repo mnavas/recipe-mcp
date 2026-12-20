@@ -3,14 +3,38 @@
   "name": "Roast Chicken",
   "servings": 4,
   "yield_unit": "serving",
-  "tags": ["main", "chicken", "staple"],
+  "tags": [
+    "main",
+    "chicken",
+    "staple"
+  ],
   "source": "Two-stage roast; adapted from RecipeTin Eats",
   "ingredients": [
-    {"name": "whole chicken", "amount": 1600, "unit": "g"},
-    {"name": "olive oil", "amount": 30, "unit": "g"},
-    {"name": "table salt", "amount": 12, "unit": "g"},
-    {"name": "garlic", "amount": 4, "unit": "clove"},
-    {"name": "lemon", "amount": 1, "unit": "count"}
+    {
+      "name": "whole chicken",
+      "amount": 1.6,
+      "unit": "kg"
+    },
+    {
+      "name": "olive oil",
+      "amount": 2,
+      "unit": "tbsp"
+    },
+    {
+      "name": "table salt",
+      "amount": 2,
+      "unit": "tsp"
+    },
+    {
+      "name": "garlic",
+      "amount": 4,
+      "unit": "clove"
+    },
+    {
+      "name": "lemon",
+      "amount": 1,
+      "unit": "count"
+    }
   ],
   "steps": [
     "Heat the oven to 220C/430F. Pat the chicken very dry.",

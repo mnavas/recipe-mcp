@@ -3,11 +3,23 @@
   "name": "Fresh Egg Pasta",
   "servings": 3,
   "yield_unit": "serving",
-  "tags": ["pasta", "italian", "staple"],
+  "tags": [
+    "pasta",
+    "italian",
+    "staple"
+  ],
   "source": "Classic Italian ratio: 100 g 00 flour per egg",
   "ingredients": [
-    {"name": "00 flour", "amount": 300, "unit": "g"},
-    {"name": "egg", "amount": 3, "unit": "count"}
+    {
+      "name": "00 flour",
+      "amount": 300,
+      "unit": "g"
+    },
+    {
+      "name": "eggs",
+      "amount": 3,
+      "unit": "count"
+    }
   ],
   "steps": [
     "Mound the flour, make a well, and crack in the eggs.",

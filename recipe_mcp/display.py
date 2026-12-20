@@ -61,8 +61,8 @@ def density_name(name: str) -> str | None:
 
 
 # ---------------------------------------------------------------- formatting
-_NICE = {Fraction(1, 8): "⅛", Fraction(1, 4): "¼", Fraction(1, 3): "⅓",
-         Fraction(1, 2): "½", Fraction(2, 3): "⅔", Fraction(3, 4): "¾"}
+_NICE = {Fraction(1, 8): "⅛", Fraction(1, 4): "¼", Fraction(1, 3): "⅓", Fraction(3, 8): "⅜",
+         Fraction(1, 2): "½", Fraction(5, 8): "⅝", Fraction(2, 3): "⅔", Fraction(3, 4): "¾", Fraction(7, 8): "⅞"}
 
 
 def fraction_text(x: float, step: int = 4) -> str:
@@ -70,6 +70,8 @@ def fraction_text(x: float, step: int = 4) -> str:
     if x <= 0:
         return "0"
     best = None
+    if abs(x * 8 - round(x * 8)) < 1e-6:        # written in eighths (1 ⅝ cups): keep it exact
+        step = 8
     for den in (step, 3, 8 if step >= 8 else step):
         f = Fraction(round(x * den), den)
         err = abs(float(f) - x)
@@ -123,8 +125,8 @@ def amount_text(amount: float, unit: str) -> tuple[str, str]:
         return fraction_text(amount, 4), ""
     if ul in ("cup", "cups", "tbsp", "tsp", "cup_us", "tablespoon", "teaspoon"):
         short = {"cups": "cup", "cup_us": "cup", "tablespoon": "tbsp", "teaspoon": "tsp"}.get(ul, ul)
-        return fraction_text(amount, 4 if short == "cup" else 8 if short == "tsp" else 2), \
-            _plural(short, amount)
+        text = fraction_text(amount, 4 if short == "cup" else 8 if short == "tsp" else 2)
+        return text, _plural(short, amount if text != "1" else 1)
     if ul in ("lb", "pound", "lbs", "pounds"):
         lb = int(amount)
         oz = round((amount - lb) * 16)
@@ -214,11 +216,13 @@ def _render(g: float | None, ml: float | None, measure: str, system: str) -> dic
     if measure == "weight" and g is not None:
         if system == "us":
             return {"amount": g / 453.59237, "unit": "lb"} if g >= 453 else {"amount": g / 28.349523125, "unit": "oz"}
-        return {"amount": g, "unit": "g"}
+        return {"amount": round(g) if g >= 10 else g, "unit": "g"}
     if measure == "volume" and ml is not None:
         if system == "us":
-            if ml >= _US_CUP / 4 - 1:
-                return {"amount": ml / _US_CUP, "unit": "cup"}
+            c = ml / _US_CUP
+            odd_eighth = c < 1 and abs(c * 8 - round(c * 8)) < 0.03 and round(c * 8) % 2 == 1
+            if ml >= _US_CUP / 4 - 1 and not odd_eighth:        # ⅜ cup reads better as 6 tbsp
+                return {"amount": c, "unit": "cup"}
             if ml >= _US_TBSP - 0.5:
                 return {"amount": ml / _US_TBSP, "unit": "tbsp"}
             return {"amount": ml / _US_TSP, "unit": "tsp"}
@@ -227,8 +231,8 @@ def _render(g: float | None, ml: float | None, measure: str, system: str) -> dic
         if ml < 45:
             return {"amount": ml / 15, "unit": "tbsp"}
         if ml >= 1000:
-            return {"amount": ml / 1000, "unit": "l"}
-        return {"amount": ml, "unit": "ml"}
+            return {"amount": round(ml / 50) * 50 / 1000, "unit": "l"}
+        return {"amount": round(ml / 5) * 5, "unit": "ml"}
     return None
 
 
@@ -249,7 +253,10 @@ def convert_line(line: dict, mode: str, measure: str | None = None) -> dict:
     out = {"name": line["name"], "amount": amt, "unit": unit, "approx": False,
            "measure": kind, "measure_set": chosen, "auto": auto}
     conv = None
-    same = want == kind and _system_of(unit) == system and (unit or "").strip().lower() not in _SPOONS
+    ul = (unit or "").strip().lower()
+    # already in the right system; spoonfuls stay spoonfuls in metric kitchens too
+    same = want == kind and ((_system_of(unit) == system and ul not in _SPOONS)
+                             or (ul in _SPOONS and system == "metric" and (ml or 0) <= 61))
     if want in MEASURES and not same and (mode in ("metric", "us") or (chosen and chosen != kind)):
         conv = _render(g, ml, want, system)
         # nothing to change when it's already written that way

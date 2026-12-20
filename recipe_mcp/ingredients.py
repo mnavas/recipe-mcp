@@ -7,6 +7,7 @@ A user override file can add or replace entries at runtime.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from . import units
@@ -59,6 +60,13 @@ def get_density(ingredient: str) -> float:
     """Density of an ingredient in g/ml. Raises if unknown."""
     key = _key(ingredient)
     if key not in _DENSITIES:
+        # "butter, softened" / "brown sugar (packed)" are still butter and brown sugar
+        plain = re.sub(r"\(.*?\)", "", key).split(",")[0].strip()
+        if plain in _DENSITIES:
+            return _DENSITIES[plain]["density"]
+        for k in sorted(_DENSITIES, key=len, reverse=True):   # "semi-sweet chocolate chips"
+            if re.search(rf"\b{re.escape(k)}\b", plain):
+                return _DENSITIES[k]["density"]
         hint = _closest(key)
         msg = f"Unknown ingredient: {ingredient!r}."
         if hint:

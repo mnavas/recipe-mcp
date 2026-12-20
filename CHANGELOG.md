@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.1 — 2026-12-20 · Example recipes written like recipes
+
+### Changed
+- **The 16 example recipes are rewritten in the units cooks use**: liquids in ml or
+  spoons (4 tbsp soy sauce, not 60 g), salt and leaveners in spoons, dry goods
+  weighed. *No-knead bread* is back to Jim Lahey's original (NYT, 2006) and the
+  *chocolate chip cookies* to the original Toll House recipe, both in cups and spoons.
+- **Your cookbook gets them on the next start**, if you haven't edited the old ones.
+  Any photos you added stay. The demo book is rebuilt too, if you haven't changed it.
+  Examples you edited are yours and stay as they are.
+- In Metric, spoonfuls stay spoonfuls, and converted amounts are rounded the way
+  cooks round them (385 ml, not 384.5). In US, ⅜ cup shows as 6 tbsp.
+- Ingredient names with a description ("butter, softened", "semi-sweet chocolate
+  chips") still find their density for weights and baker's %.
+- Amounts written in eighths ("1 ⅝ cups") show exactly; "1 cup", not "1 cups".
+
 ## 0.4.0 — 2026-12-20 · Weigh it or measure it
 
 ### Changed

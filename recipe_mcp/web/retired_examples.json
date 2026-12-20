@@ -1,0 +1,50 @@
+{
+ "basic-muffins": [
+  "4aa73782199ab429171a"
+ ],
+ "bechamel": [
+  "f77f0321b166ec59a4cd"
+ ],
+ "boiled-eggs": [
+  "4b04be872fb08cdf59fe"
+ ],
+ "chocolate-chip-cookies": [
+  "07253d95889fcca6ff91"
+ ],
+ "fresh-pasta": [
+  "8a22195febb7b9945898"
+ ],
+ "mashed-potatoes": [
+  "31ca447de561b79c6dbe"
+ ],
+ "no-knead-bread": [
+  "715c9a9c9f6dcd1b9f4c"
+ ],
+ "pancakes": [
+  "e6fad54720daf33303e1"
+ ],
+ "pizza-dough": [
+  "a5c9180e40b7dd29996d"
+ ],
+ "roast-chicken": [
+  "b1d8287ccb49186364d3"
+ ],
+ "scrambled-eggs": [
+  "cd1bace11c562738afcd"
+ ],
+ "sourdough-loaf": [
+  "066ffba521baf1054108"
+ ],
+ "stir-fry-sauce": [
+  "f1efc89790f5f3a3defe"
+ ],
+ "tomato-sauce": [
+  "e56c7d9af61b4bd86126"
+ ],
+ "vinaigrette": [
+  "579be0d702acc70e1e7e"
+ ],
+ "white-rice": [
+  "bfd471013fa6efbc8a44"
+ ]
+}

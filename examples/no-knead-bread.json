@@ -3,22 +3,41 @@
   "name": "No-Knead Bread",
   "servings": 1,
   "yield_unit": "loaf",
-  "tags": ["bread", "beginner"],
-  "source": "Adapted from Jim Lahey / NYT 2006 (My Bread)",
+  "tags": [
+    "bread",
+    "beginner"
+  ],
+  "source": "Jim Lahey's No-Knead Bread, The New York Times, 2006",
   "ingredients": [
-    {"name": "bread flour", "amount": 400, "unit": "g"},
-    {"name": "water", "amount": 300, "unit": "g"},
-    {"name": "table salt", "amount": 8, "unit": "g"},
-    {"name": "instant yeast", "amount": 1, "unit": "g"}
+    {
+      "name": "bread flour",
+      "amount": 3,
+      "unit": "cup"
+    },
+    {
+      "name": "instant yeast",
+      "amount": 0.25,
+      "unit": "tsp"
+    },
+    {
+      "name": "table salt",
+      "amount": 1.25,
+      "unit": "tsp"
+    },
+    {
+      "name": "water",
+      "amount": 1.625,
+      "unit": "cup"
+    }
   ],
   "steps": [
-    "Whisk flour, salt and yeast. Add water and stir to a shaggy, sticky dough.",
-    "Cover and rest at room temperature 12-18 h, until dotted with bubbles.",
-    "Scrape onto a floured surface, fold over twice, cover and rest 15 min.",
-    "Shape into a ball and proof seam-down on floured towel ~2 h.",
-    "Heat a covered Dutch oven at 230C/450F for 30 min.",
-    "Drop the dough in, cover, bake 30 min; uncover and bake 15-20 min more.",
-    "Cool completely on a rack before slicing."
+    "Whisk flour, yeast and salt. Add the water and stir until you have a shaggy, sticky dough.",
+    "Cover and rest at room temperature 12-18 h, until the surface is dotted with bubbles.",
+    "Turn onto a floured surface, fold it over on itself once or twice, cover and rest 15 min.",
+    "Shape into a ball and let it rise on a well-floured towel, seam side down, about 2 h.",
+    "Half an hour before it's ready, put a covered Dutch oven in the oven and heat to 450F.",
+    "Turn the dough into the hot pot, cover and bake 30 min; uncover and bake 15-30 min more, until well browned.",
+    "Cool on a rack before slicing."
   ],
-  "notes": "75% hydration. Dough should be wet and sticky; weigh for consistency."
+  "notes": "In the original's own cups and spoons; all-purpose flour works too. The dough is meant to be wet and sticky."
 }

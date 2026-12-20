@@ -27,10 +27,10 @@ def test_ingredient_choice_wins_in_every_system():
     water = {"name": "water", "amount": 350, "unit": "g", "measure": "weight"}
     assert shown(water, "metric") == "350 g" and shown(water, "us") == "12 ⅓ oz"
     flour = {"name": "bread flour", "amount": 500, "unit": "g", "measure": "volume"}
-    assert shown(flour, "as-written") == "909 ml"       # chosen, so converted even as written
+    assert shown(flour, "as-written") == "910 ml"       # chosen, so converted even as written
     row = display.convert_line(flour, "metric")
     assert row["measure_set"] == "volume" and row["approx"]
-    assert row["options"] == {"weight": "500 g", "volume": "909 ml"}
+    assert row["options"] == {"weight": "500 g", "volume": "910 ml"}
     # an egg can be weighed but not poured
     egg = display.convert_line({"name": "egg", "amount": 2, "unit": "count"}, "metric")
     assert egg["options"] == {"weight": "100 g", "volume": None}
@@ -46,3 +46,12 @@ def test_choice_is_stored_scaled_and_printed(tmp_path):
     assert s["ingredients"][0]["amount"] == "350 g (12 ⅓ oz)"
     with pytest.raises(ValueError):
         rs.update(r["id"], {"ingredients": [{"name": "water", "amount": 1, "unit": "g", "measure": "by eye"}]})
+
+
+def test_spoonfuls_stay_spoonfuls_and_conversions_round():
+    assert shown({"name": "soy sauce", "amount": 4, "unit": "tbsp"}, "metric") == "4 tbsp"
+    assert shown({"name": "soy sauce", "amount": 4, "unit": "tbsp"}, "us") == "¼ cup"
+    assert shown({"name": "water", "amount": 6, "unit": "tbsp"}, "us") == "6 tbsp"
+    assert shown({"name": "water", "amount": 1.625, "unit": "cup"}, "metric") == "385 ml"
+    assert shown({"name": "water", "amount": 1.625, "unit": "cup"}, "as-written") == "1 ⅝ cups"
+    assert shown({"name": "milk", "amount": 1, "unit": "cup"}, "us") == "1 cup"

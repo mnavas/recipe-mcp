@@ -3,16 +3,47 @@
   "name": "Fluffy Pancakes",
   "servings": 4,
   "yield_unit": "serving",
-  "tags": ["breakfast", "beginner"],
+  "tags": [
+    "breakfast",
+    "beginner"
+  ],
   "source": "Standard American buttermilk-style pancakes",
   "ingredients": [
-    {"name": "all-purpose flour", "amount": 190, "unit": "g"},
-    {"name": "granulated sugar", "amount": 25, "unit": "g"},
-    {"name": "baking powder", "amount": 10, "unit": "g"},
-    {"name": "table salt", "amount": 3, "unit": "g"},
-    {"name": "milk", "amount": 300, "unit": "g"},
-    {"name": "egg", "amount": 1, "unit": "count"},
-    {"name": "butter", "amount": 30, "unit": "g"}
+    {
+      "name": "all-purpose flour",
+      "amount": 190,
+      "unit": "g"
+    },
+    {
+      "name": "granulated sugar",
+      "amount": 2,
+      "unit": "tbsp"
+    },
+    {
+      "name": "baking powder",
+      "amount": 2,
+      "unit": "tsp"
+    },
+    {
+      "name": "table salt",
+      "amount": 0.5,
+      "unit": "tsp"
+    },
+    {
+      "name": "milk",
+      "amount": 300,
+      "unit": "ml"
+    },
+    {
+      "name": "egg",
+      "amount": 1,
+      "unit": "count"
+    },
+    {
+      "name": "butter, melted",
+      "amount": 2,
+      "unit": "tbsp"
+    }
   ],
   "steps": [
     "Whisk flour, sugar, baking powder and salt.",

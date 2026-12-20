@@ -1,29 +1,74 @@
 {
   "id": "chocolate-chip-cookies",
   "name": "Chocolate Chip Cookies",
-  "servings": 36,
+  "servings": 60,
   "yield_unit": "cookie",
-  "tags": ["dessert", "baking", "beginner"],
-  "source": "Adapted from the classic Toll House formula (grams)",
+  "tags": [
+    "dessert",
+    "baking",
+    "beginner"
+  ],
+  "source": "The original Nestlé Toll House recipe",
   "ingredients": [
-    {"name": "all-purpose flour", "amount": 280, "unit": "g"},
-    {"name": "baking soda", "amount": 5, "unit": "g"},
-    {"name": "table salt", "amount": 6, "unit": "g"},
-    {"name": "butter", "amount": 227, "unit": "g"},
-    {"name": "granulated sugar", "amount": 150, "unit": "g"},
-    {"name": "brown sugar", "amount": 165, "unit": "g"},
-    {"name": "egg", "amount": 2, "unit": "count"},
-    {"name": "vanilla extract", "amount": 10, "unit": "g"},
-    {"name": "chocolate chips", "amount": 325, "unit": "g"}
+    {
+      "name": "all-purpose flour",
+      "amount": 2.25,
+      "unit": "cup"
+    },
+    {
+      "name": "baking soda",
+      "amount": 1,
+      "unit": "tsp"
+    },
+    {
+      "name": "table salt",
+      "amount": 1,
+      "unit": "tsp"
+    },
+    {
+      "name": "butter, softened",
+      "amount": 1,
+      "unit": "cup"
+    },
+    {
+      "name": "granulated sugar",
+      "amount": 0.75,
+      "unit": "cup"
+    },
+    {
+      "name": "brown sugar, packed",
+      "amount": 0.75,
+      "unit": "cup"
+    },
+    {
+      "name": "vanilla extract",
+      "amount": 1,
+      "unit": "tsp"
+    },
+    {
+      "name": "eggs",
+      "amount": 2,
+      "unit": "count"
+    },
+    {
+      "name": "semi-sweet chocolate chips",
+      "amount": 2,
+      "unit": "cup"
+    },
+    {
+      "name": "chopped nuts (optional)",
+      "amount": 1,
+      "unit": "cup"
+    }
   ],
   "steps": [
-    "Heat the oven to 190C/375F. Whisk flour, baking soda and salt.",
-    "Cream the softened butter with both sugars until light, 2-3 min.",
-    "Beat in the eggs and vanilla.",
-    "Mix in the dry ingredients until just combined, then fold in the chips.",
-    "Scoop tablespoons onto lined trays, spaced apart.",
-    "Bake 9-11 min until the edges are golden but centres look soft.",
-    "Cool on the tray 5 min, then transfer to a rack."
+    "Heat the oven to 375F. Whisk flour, baking soda and salt.",
+    "Beat the butter with both sugars and the vanilla until creamy, 2-3 min.",
+    "Beat in the eggs one at a time.",
+    "Gradually beat in the flour mixture, then stir in the chips and nuts.",
+    "Drop rounded tablespoons onto ungreased baking sheets.",
+    "Bake 9-11 min until golden brown.",
+    "Cool on the sheets 2 min, then move to a rack."
   ],
-  "notes": "Makes about 36. Chill the dough 30 min for thicker cookies. Scale by servings for a bigger batch."
+  "notes": "Makes about 5 dozen. 1 cup of butter is 2 sticks; the chips are one 12-oz bag. Chill the dough 30 min for thicker cookies."
 }

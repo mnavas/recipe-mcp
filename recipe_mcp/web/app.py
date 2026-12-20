@@ -42,7 +42,17 @@ HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 EXAMPLES = HERE.parents[1] / "examples"
 DEMO_BOOKS = EXAMPLES / "books"
-VERSION = "0.4.0"
+# Fingerprints of earlier versions of the examples: a cookbook still holding one of
+# them, untouched, gets the current version. When you change an example, add the
+# old version's fingerprint here (see _fingerprint).
+RETIRED = HERE / "retired_examples.json"
+_FP_FIELDS = ("name", "ingredients", "steps", "servings", "notes")
+
+
+def _fingerprint(r: dict) -> str:
+    return hashlib.sha256(json.dumps({k: r.get(k) for k in _FP_FIELDS}, sort_keys=True,
+                                     ensure_ascii=False).encode()).hexdigest()[:20]
+VERSION = "0.4.1"
 
 
 # ------------------------------------------------------------------ state
@@ -74,6 +84,7 @@ class Kitchen:
         self.port = 8765
         self.lan_ip: str | None = None
         self.seed_if_new()
+        self.upgrade_examples()
         self.seed_demo_books()
 
     def save_settings(self):
@@ -132,6 +143,35 @@ class Kitchen:
             if all(r.get(k) == ex.get(k) for k in keep):
                 ids.append(rid)
         return ids
+
+    def upgrade_examples(self) -> int:
+        """Replace untouched copies of older example versions with the current ones."""
+        try:
+            retired = json.loads(RETIRED.read_text())
+        except (OSError, json.JSONDecodeError):
+            return 0
+        now = time.strftime("%Y-%m-%dT%H:%M:%S")
+        n = 0
+        for rid, ex in self._example_files().items():
+            p = self.recipes.dir / f"{rid}.json"
+            try:
+                r = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if _fingerprint(r) not in retired.get(rid, []):
+                continue
+            new = {**ex, "id": rid, "created_at": r.get("created_at", now), "updated_at": now}
+            if r.get("photos"):                       # photos the cook added stay
+                new["photos"] = photos_mod.clean(r["photos"], len(new.get("steps") or []))
+            self.write(new)
+            n += 1
+        if n:
+            demo = self.demo_book_ids()               # the demo book still as it came
+            for bid in demo:
+                self.books.delete(bid)
+            if demo:
+                self.add_demo_books()
+        return n
 
     def demo_book_ids(self) -> list[str]:
         """Demo books still as they were added."""

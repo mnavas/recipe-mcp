@@ -3,13 +3,33 @@
   "name": "Mashed Potatoes",
   "servings": 4,
   "yield_unit": "serving",
-  "tags": ["side", "staple", "vegetarian"],
+  "tags": [
+    "side",
+    "staple",
+    "vegetarian"
+  ],
   "source": "Classic buttery mash",
   "ingredients": [
-    {"name": "potato", "amount": 1000, "unit": "g"},
-    {"name": "butter", "amount": 80, "unit": "g"},
-    {"name": "milk", "amount": 150, "unit": "g"},
-    {"name": "table salt", "amount": 6, "unit": "g"}
+    {
+      "name": "potato",
+      "amount": 1,
+      "unit": "kg"
+    },
+    {
+      "name": "butter",
+      "amount": 80,
+      "unit": "g"
+    },
+    {
+      "name": "milk",
+      "amount": 150,
+      "unit": "ml"
+    },
+    {
+      "name": "table salt",
+      "amount": 1,
+      "unit": "tsp"
+    }
   ],
   "steps": [
     "Peel and cut the potatoes into even chunks.",
