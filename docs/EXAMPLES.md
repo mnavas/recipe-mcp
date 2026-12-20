@@ -347,3 +347,91 @@ log_cooking(sid, "dough slack — added 15 g flour")
 list_cooking_sessions()       # active cooks and their progress
 finish_cooking(sid)
 ```
+
+---
+
+## Measures and photos
+
+Every tool here takes an optional `book_id` to change the book's copy instead of
+your own recipe.
+
+### `set_ingredient_measure(recipe_id, ingredient, measure)`
+```python
+set_ingredient_measure("sourdough-loaf", "bread flour", "volume")
+# flour now shows in cups (US) or ml (metric); the stored 500 g doesn't change
+set_ingredient_measure("sourdough-loaf", "bread flour", "auto")
+# back to the default: liquids and spoonfuls by volume, the rest weighed
+```
+
+### `add_recipe_photo(recipe_id, image_path, caption?, step?)`
+```python
+add_recipe_photo("sourdough-loaf", "~/Pictures/loaf.jpg", caption="Out of the oven")
+# a photo of the dish; the first one is the cover
+add_recipe_photo("sourdough-loaf", "~/Pictures/shaped.jpg", step=5)
+# goes with step 5 (counting from 1) and shows beside it, also in cook mode
+```
+
+### `list_recipe_photos` / `update_recipe_photo` / `remove_recipe_photo`
+```python
+list_recipe_photos("sourdough-loaf")             # id, caption, step for each
+update_recipe_photo("sourdough-loaf", pid, step=0, position=1)
+# move it to the dish and make it the cover
+remove_recipe_photo("sourdough-loaf", pid)
+```
+
+---
+
+## Writing a cookbook
+
+A book keeps its **own copy** of each recipe, so editing for a publisher never
+changes the family original.
+
+### `create_book(title, ..., chapters?, units?, temperature?, guidelines?)`
+```python
+create_book("Bread at Altitude", author="A. Baker",
+            chapters=["Starters", "Loaves"],
+            units="metric+us", temperature="c+f",
+            guidelines="Weights first. Oven in °C with °F in brackets.")
+# → {"id": "bread-at-altitude", ...}
+```
+`units`: `as-written | metric | us | metric+us | us+metric`. `temperature`: `c | f | c+f`.
+
+### `add_recipe_to_book` / `update_book_recipe` / `refresh_book_recipe`
+```python
+add_recipe_to_book("bread-at-altitude", "sourdough-loaf", chapter="Loaves")
+update_book_recipe("bread-at-altitude", "sourdough-loaf",
+    {"headnote": "The loaf I bake every Sunday.", "status": "edited",
+     "editor_notes": "Check bake time at 2,850 m"})   # editor notes are never printed
+refresh_book_recipe("bread-at-altitude", "sourdough-loaf")
+# copy in the household recipe again after you changed it
+```
+`status`: `draft → edited → ready`.
+
+### `export_book_markdown(book_id, path?)`
+```python
+export_book_markdown("bread-at-altitude", path="~/book.md")
+# the manuscript in the house style; photos are written to photos/ beside it
+```
+For a PDF, use the Cookbook (*Export → PDF*) or
+`recipe-mcp-cli export --book bread-at-altitude --format html --page a5 -o book.html`
+and print it.
+
+---
+
+## Sharing
+
+### `export_cookbook_package(path, book_id? | recipe_ids? | tag?, title?)`
+```python
+export_cookbook_package("~/bread.cookbook.zip", tag="bread")
+export_cookbook_package("~/", book_id="bread-at-altitude")   # a folder: named for you
+# → {"written": "...", "bytes": 1832211}  (recipes, photos and the book)
+```
+
+### `import_cookbook_package(path, on_conflict="copy", preview_only=False)`
+```python
+import_cookbook_package("~/friends.cookbook.zip", preview_only=True)
+# what's inside, and which recipes you already have
+import_cookbook_package("~/friends.cookbook.zip", on_conflict="skip")
+```
+`on_conflict`: `skip | replace | copy` (keep both).
+

@@ -18,17 +18,25 @@ They resolve in this order, **first match wins per field**:
 | `densities_override` | `RECIPE_MCP_DENSITIES` | *(none)* | Path to a custom densities JSON |
 | `item_weights_override` | `RECIPE_MCP_ITEM_WEIGHTS` | *(none)* | Path to a custom piece-weights JSON |
 | `altitude_m` | `RECIPE_MCP_ALTITUDE_M` | `0` | Home altitude in metres — the default for the altitude tools |
-| `data_dir` | `RECIPE_MCP_DATA_DIR` | `~/.local/share/recipe-mcp` | Where recipes & cooking sessions are stored |
+| `data_dir` | `RECIPE_MCP_DATA_DIR` | `~/.local/share/recipe-mcp` | Where recipes, books, photos and cooking sessions are stored |
 
 ## Data directory
 
-Stored recipes and in-progress cooking sessions are plain JSON files:
+Everything you make is kept here, as plain files:
 
 ```
 <data_dir>/
   recipes/<recipe-id>.json     # one file per saved recipe
+  books/<book-id>.json         # a cookbook: chapters, style, its own recipe copies
+  photos/<id>.jpg|png          # photos, named by their content (+ <id>-t.jpg thumbnails)
   sessions/<session-id>.json   # one file per cooking session
+  trash/                       # deleted items, kept so Undo can bring them back
+  cookbook.json                # Cookbook app settings (phone key, units, theme)
 ```
+
+This folder is outside the project, so your own recipes never end up in git.
+The examples in `examples/` are copied in on the first run; after that the copies
+are yours.
 
 The default is `$XDG_DATA_HOME/recipe-mcp` (i.e. `~/.local/share/recipe-mcp`).
 Point `data_dir` / `RECIPE_MCP_DATA_DIR` elsewhere to keep recipes in, say, a
@@ -120,3 +128,19 @@ piece in grams. Extend or override it the same way, via `item_weights_override`
 
 Names are matched tolerantly — "fresh basil" resolves to `basil`, "red bell
 pepper" to `bell pepper` — so you usually don't need an entry per variant.
+
+## The Cookbook web app
+
+| Option | Default | |
+|--------|---------|---|
+| `--port` / `COOKBOOK_PORT` | `8765` | Port for `./cookbook serve` |
+| `--local` | off | Only this computer: no link for phones on your Wi-Fi |
+
+`./cookbook serve` prints two links: one for this computer and one for phones on
+your Wi-Fi. The phone link carries a private key stored in `cookbook.json`;
+*Settings → New phone link* replaces it, and old links stop working.
+
+**Ask Claude** and **Import from text or a link** run
+[Claude Code](https://claude.com/claude-code), so they need `claude` on your
+PATH and a signed-in account. Claude gets only this server's tools. Everything
+else in the Cookbook works without it.

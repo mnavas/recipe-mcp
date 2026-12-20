@@ -54,7 +54,9 @@ also adds the sixteen example recipes and a demo book, *Bread at Altitude*.
 (or wherever `RECIPE_MCP_DATA_DIR` points), not in this folder. When you're ready
 to start your own, use *Settings → Examples → Remove examples*. That takes out the
 examples you haven't changed and the demo book, with Undo. Examples you edited
-count as yours and stay.
+count as yours and stay. When a new version of the app improves an example,
+your copy is updated at the next start only if you never changed it. Photos you
+added stay.
 
 - **Browse and edit.** Search, tags, a readable recipe page, inline editing
   with autosave. Paste a whole ingredient list and it's split into rows.
@@ -101,7 +103,7 @@ recipe-mcp-cli export --book bread-at-altitude --format md -o book.md
 recipe-mcp-cli export --book bread-at-altitude --format html --page a5 -o book.html
 recipe-mcp-cli export --tag bread -o bread.cookbook.zip   # share recipes
 recipe-mcp-cli import-package friends.cookbook.zip --dry-run
-recipe-mcp-cli measure sourdough-loaf water volume              # water in ml / cups
+recipe-mcp-cli measure sourdough-loaf "bread flour" volume      # flour in cups, not grams
 recipe-mcp-cli photos sourdough-loaf --add crumb.jpg --caption "An open crumb"
 recipe-mcp-cli photos sourdough-loaf --add shaped.jpg --step 5   # goes with step 5
 ```
@@ -257,7 +259,10 @@ The `examples/` folder ships sixteen researched staples: no-knead bread,
 sourdough, pizza dough, white rice, fresh pasta, pancakes, tomato sauce
 (marinara), vinaigrette, béchamel, chocolate chip cookies, scrambled eggs,
 boiled eggs, mashed potatoes, roast chicken, basic muffins, and an all-purpose
-stir-fry sauce — with sourced ratios and weights in grams.
+stir-fry sauce. They're written the way cooks write them: liquids in ml or
+spoons, salt and leavening in spoons, dry goods weighed, and rice by the cup.
+The no-knead bread and chocolate chip cookies follow their originals (Jim
+Lahey's 2006 NYT recipe and the Toll House recipe), in cups and spoons.
 
 Through an MCP client you'd say things like *"save this recipe"*, *"scale the
 sourdough loaf to 1.5 kg of dough"*, *"start cooking it"*, *"what's the next
@@ -305,8 +310,9 @@ Copy `config.example.json` to `config.json` to persist, or use env vars:
 | `altitude_m` | `RECIPE_MCP_ALTITUDE_M` | `0` (home altitude in metres) |
 | `data_dir` | `RECIPE_MCP_DATA_DIR` | `~/.local/share/recipe-mcp` |
 
-`set_config(..., persist=True)` writes `config.json` for you. Recipes live in
-`<data_dir>/recipes/` and cooking sessions in `<data_dir>/sessions/`.
+`set_config(..., persist=True)` writes `config.json` for you. Recipes, books,
+photos and cooking sessions all live under `<data_dir>` (see
+[CONFIGURATION.md](docs/CONFIGURATION.md#data-directory)).
 
 ## Ingredient densities
 
@@ -318,7 +324,7 @@ or a flat `{name: density}` map).
 
 ## Documentation
 
-- [docs/EXAMPLES.md](docs/EXAMPLES.md) — every tool with worked example calls and outputs.
+- [docs/EXAMPLES.md](docs/EXAMPLES.md) — every tool with worked example calls and outputs, including books, photos and sharing.
 - [docs/CONFIGURATION.md](docs/CONFIGURATION.md) — all settings, config file, custom densities.
 - [docs/index.html](docs/index.html) — project landing page (also serves via GitHub Pages).
 
