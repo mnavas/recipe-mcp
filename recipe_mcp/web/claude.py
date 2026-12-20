@@ -26,6 +26,7 @@ MODELS = {
 
 FRIENDLY = {
     "list_recipes": "Looking through your recipes",
+    "set_ingredient_measure": "Changing how {recipe} measures an ingredient",
     "list_recipe_photos": "Looking at the photos of {recipe}",
     "add_recipe_photo": "Adding a photo to {recipe}",
     "update_recipe_photo": "Changing a photo of {recipe}",

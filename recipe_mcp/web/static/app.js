@@ -475,14 +475,54 @@ function stepHTML(step) {
   return out + esc(step.text.slice(at));
 }
 
-function ingHTML(rows, got, showPct) {
-  return rows.map((g, i) => `
+const UNIT_SYSTEMS = [["as-written", "As written"], ["metric", "Metric"], ["us", "US"]];
+
+function ingHTML(rows, got, showPct, choose = false) {
+  return rows.map((g, i) => {
+    const amount = `${g.approx ? '<span class="approx">≈</span>' : ""}${esc(g.text_amount)}<small>${esc(g.text_unit)}</small>`;
+    const can = choose && g.options && (g.options.weight || g.options.volume);
+    return `
     <li class="ing ${got.has(i) ? "got" : ""}" data-i="${i}" title="${g.original ? esc(`As written: ${g.original}`) : ""}">
       <span class="box"></span>
-      <span class="amt">${g.approx ? '<span class="approx">≈</span>' : ""}${esc(g.text_amount)}<small>${esc(g.text_unit)}</small></span>
+      ${can ? `<button class="amt pick ${g.measure_set ? "set" : ""}" data-m="${i}" title="Weigh it or measure it by volume">${amount}</button>` : `<span class="amt">${amount}</span>`}
       <span class="nm">${esc(g.name)}</span>
       <span class="pct">${showPct && g.bakers_percent ? num(g.bakers_percent) + "%" : ""}</span>
-    </li>`).join("");
+    </li>`;
+  }).join("");
+}
+
+function measurePop(anchor, i) {
+  const v = S.view, g = v.ingredients[i], r = v.recipe;
+  closePopover();
+  pop = document.createElement("div");
+  pop.className = "note-card measure-pop";
+  Object.assign(pop.style, { position: "fixed", zIndex: 50, margin: 0, boxShadow: "var(--shadow-lift)" });
+  const cur = g.measure_set || "auto";
+  const row = (m, icon, label, value, note) => `<button class="mrow ${cur === m ? "on" : ""}" data-m="${m}" ${value === null ? "disabled" : ""}>
+      <span class="mi">${ic(icon, "s")}</span><span class="ml"><b>${label}</b><span>${note}</span></span><span class="mv">${value === null ? "—" : esc(value)}</span></button>`;
+  pop.innerHTML = `<div class="mh">${esc(g.name)}</div>
+    ${row("weight", "scale", "Weigh it", g.options.weight, "on the scale")}
+    ${row("volume", "bowl", "Measure it", g.options.volume, "cups, spoons, ml")}
+    ${row("auto", "spark", "Automatic", (g.options[g.auto] ?? (g.auto === "count" ? "by count" : "as written")), "liquids and spoonfuls by volume, the rest by weight")}
+    <p class="mf">${!g.options.volume ? "No volume for this one: the app doesn't know how dense it is." : !g.options.weight ? "No weight for this one." : "Saved with this recipe: cook mode, prints and Claude use it too."}</p>`;
+  document.body.append(pop);
+  const b = anchor.getBoundingClientRect();
+  pop.style.top = `${Math.min(b.bottom + 6, innerHeight - pop.offsetHeight - 10)}px`;
+  pop.style.left = `${Math.max(10, Math.min(b.left, innerWidth - pop.offsetWidth - 10))}px`;
+  $$(".mrow", pop).forEach((btn) => (btn.onclick = async (e) => {
+    e.stopPropagation();
+    const m = btn.dataset.m;
+    closePopover();
+    if (m === cur) return;
+    try {
+      const res = await api(`${recipeApi(r.id, S.route.book)}/measure`, { body: { index: i, measure: m === "auto" ? null : m } });
+      invalidateEdit(r.id);
+      await loadRecipe({ keepScroll: true });
+      toast(m === "auto" ? `${g.name}: back to automatic` : `${g.name}: ${m === "weight" ? "weighed" : "measured by volume"} in this recipe`,
+        { action: "Undo", onAction: () => undoToken(res.undo, () => loadRecipe({ keepScroll: true })) });
+    } catch (err) { fail(err); }
+  }));
+  setTimeout(() => document.addEventListener("click", function off(e) { if (pop && !pop.contains(e.target)) closePopover(); document.removeEventListener("click", off); }), 0);
 }
 
 function renderRecipe() {
@@ -532,14 +572,14 @@ function renderRecipe() {
       ${v.total_grams ? `<label class="weight">or <input id="wIn" inputmode="decimal" placeholder="${num(v.total_grams)}" value="${v.scale.weight ? num(v.scale.weight) : ""}"> g total</label>` : ""}
       ${scaled ? `<span class="changed">×${num(f)}</span><button class="btn small ghost" id="sReset">${ic("undo", "s")} Original</button>` : ""}
       <span style="flex:1"></span>
-      <span class="seg" id="units" title="Units">${[["as-written", "As written"], ["metric", "Grams"], ["us", "Cups"]].map(([k, l]) => `<button data-u="${k}" class="${!printed && mode === k ? "on" : ""}">${l}</button>`).join("")}${bk ? `<button data-u="printed" class="${printed ? "on" : ""}" title="As it will be printed, in the book's house style">As printed</button>` : ""}</span>
+      <span class="seg" id="units" title="Units">${UNIT_SYSTEMS.map(([k, l]) => `<button data-u="${k}" class="${!printed && mode === k ? "on" : ""}">${l}</button>`).join("")}${bk ? `<button data-u="printed" class="${printed ? "on" : ""}" title="As it will be printed, in the book's house style">As printed</button>` : ""}</span>
       ${v.has_bakers ? `<span class="toggle ${S.bakers ? "on" : ""}" id="bakers" role="switch" aria-checked="${S.bakers}" tabindex="0"><i></i>Baker's %</span>` : ""}
     </div>
     ${v.scale_error ? `<div class="banner">${esc(v.scale_error)}</div>` : ""}
     <div class="r-grid">
       <section>
         <h2 class="r-col-h">Ingredients <span class="hint">${got.size ? `${got.size} of ${v.ingredients.length} ready · <a href="#" id="clearGot">clear</a>` : "tap to tick off"}</span></h2>
-        <ul class="ings" id="ings">${printed ? bk.styled.ingredients.map((g, i) => `<li class="ing ${got.has(i) ? "got" : ""}" data-i="${i}"><span class="box"></span><span class="amt">${esc(g.amount)}</span><span class="nm">${esc(g.name)}</span><span class="pct"></span></li>`).join("") : ingHTML(v.ingredients, got, showPct)}</ul>
+        <ul class="ings" id="ings">${printed ? bk.styled.ingredients.map((g, i) => `<li class="ing ${got.has(i) ? "got" : ""}" data-i="${i}"><span class="box"></span><span class="amt">${esc(g.amount)}</span><span class="nm">${esc(g.name)}</span><span class="pct"></span></li>`).join("") : ingHTML(v.ingredients, got, showPct, true)}</ul>
       </section>
       <section>
         <h2 class="r-col-h">Method</h2>
@@ -584,6 +624,7 @@ function renderRecipe() {
   $$("#units button").forEach((b) => (b.onclick = () => { if (b.dataset.u === "printed") { S.printed = true; renderRecipe(); } else { S.printed = false; setUnits(b.dataset.u); } }));
   const bkT = $("#bakers");
   if (bkT) bkT.onclick = bkT.onkeydown = (e) => { if (e.type === "keydown" && e.key !== " " && e.key !== "Enter") return; e.preventDefault(); S.bakers = !S.bakers; store.set("cb-bakers", S.bakers); renderRecipe(); };
+  $$("#ings .amt.pick").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); measurePop(b, Number(b.dataset.m)); }));
   $$("#ings .ing").forEach((li) => (li.onclick = () => {
     const i = Number(li.dataset.i);
     got.has(i) ? got.delete(i) : got.add(i);
@@ -700,7 +741,7 @@ function blankRecipe() { return { name: "", servings: 4, yield_unit: "serving", 
 function editable(r) {
   return {
     name: r.name || "", servings: r.servings ?? 1, yield_unit: r.yield_unit || "serving", tags: [...(r.tags || [])],
-    ingredients: (r.ingredients || []).map((i) => ({ amount: i.amount === 0 && /taste/.test(i.unit || "") ? "" : num(i.amount), unit: i.unit || "", name: i.name })),
+    ingredients: (r.ingredients || []).map((i) => ({ amount: i.amount === 0 && /taste/.test(i.unit || "") ? "" : num(i.amount), unit: i.unit || "", name: i.name, ...(i.measure ? { measure: i.measure } : {}) })),
     // each step remembers its saved position (o), so photos stay with their step when steps move
     steps: (r.steps || []).map((x, i) => (typeof x === "string" ? { t: x, o: r.id ? i : null } : { t: x.t, o: x.o ?? null })),
     photos: (r.photos || []).map((p) => ({ ...p })),
@@ -1049,7 +1090,7 @@ function renderCook() {
       <div class="grow"><div class="t">${esc(c.recipe_name)}</div>
         <div class="s">${finished ? "All steps done" : `Step ${idx + 1} of ${n}`} · ${esc(makes(c.servings, c.yield_unit))}${scaled ? ` (×${num(c.scale.factor)})` : ""}</div>
         <div class="progress"><i style="width:${n ? (done / n) * 100 : 0}%"></i></div></div>
-      <span class="seg" id="cUnits">${[["as-written", "As written"], ["metric", "Grams"], ["us", "Cups"]].map(([k, l]) => `<button data-u="${k}" class="${unitsMode() === k ? "on" : ""}">${l}</button>`).join("")}</span>
+      <span class="seg" id="cUnits">${UNIT_SYSTEMS.map(([k, l]) => `<button data-u="${k}" class="${unitsMode() === k ? "on" : ""}">${l}</button>`).join("")}</span>
       <button class="btn" id="cAsk" title="Ask Claude (A)">${ic("spark", "s")}<span>Ask Claude</span></button>
       <button class="iconbtn" id="cMore" title="More">${ic("more")}</button>
     </div>
@@ -1764,7 +1805,7 @@ function openSettings() {
       <div class="setrow"><div class="grow"><div class="t">Claude model</div><div class="s">For the chat and for importing recipes</div></div>
         <select class="in" id="stModel">${Object.entries(d.models).map(([k, l]) => `<option value="${k}" ${k === s.model ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
       <div class="setrow"><div class="grow"><div class="t">Units</div><div class="s">How amounts are shown everywhere</div></div>
-        <span class="seg" id="stUnits">${[["as-written", "As written"], ["metric", "Grams"], ["us", "Cups"]].map(([k, l]) => `<button data-u="${k}" class="${s.units === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
+        <span class="seg" id="stUnits">${UNIT_SYSTEMS.map(([k, l]) => `<button data-u="${k}" class="${s.units === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
       <div class="setrow"><div class="grow"><div class="t">Look</div></div>
         <span class="seg" id="stTheme">${[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button data-t="${k}" class="${theme === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
       <div class="setrow"><div class="grow"><div class="t">Examples</div><div class="s" id="stExS">${d.examples_here

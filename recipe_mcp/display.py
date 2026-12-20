@@ -93,7 +93,7 @@ def number_text(x: float) -> str:
     if x >= 10:
         r = round(x, 1)
         return str(int(r)) if r == int(r) else f"{r}"
-    r = round(x, 2)
+    r = round(x, 1 if x >= 1 else 2)
     return str(int(r)) if r == int(r) else f"{r:g}"
 
 
@@ -125,8 +125,16 @@ def amount_text(amount: float, unit: str) -> tuple[str, str]:
         short = {"cups": "cup", "cup_us": "cup", "tablespoon": "tbsp", "teaspoon": "tsp"}.get(ul, ul)
         return fraction_text(amount, 4 if short == "cup" else 8 if short == "tsp" else 2), \
             _plural(short, amount)
-    if ul in ("oz", "ounce", "lb", "pound"):
-        return fraction_text(amount, 4), {"ounce": "oz", "pound": "lb"}.get(ul, ul)
+    if ul in ("lb", "pound", "lbs", "pounds"):
+        lb = int(amount)
+        oz = round((amount - lb) * 16)
+        if oz == 16:
+            lb, oz = lb + 1, 0
+        if lb == 0:
+            return fraction_text(amount * 16, 4), "oz"
+        return (f"{lb} lb {oz}", "oz") if oz else (str(lb), "lb")
+    if ul in ("oz", "ounce"):
+        return fraction_text(amount, 4), "oz"
     if units.is_weight_unit(ul) or units.is_volume_unit(ul):
         return number_text(amount), u
     return fraction_text(amount, 4) if amount < 10 and abs(amount - round(amount)) > 0.05 \
@@ -134,80 +142,134 @@ def amount_text(amount: float, unit: str) -> tuple[str, str]:
 
 
 # --------------------------------------------------------------- conversion
-def _to_metric(line: dict) -> dict | None:
-    """Volume/imperial -> grams (ml for liquids measured by volume)."""
-    amt, unit, name = float(line["amount"]), line.get("unit", "g"), line["name"]
-    ul = unit.strip().lower()
+MEASURES = ("weight", "volume")
+_SPOONS = {"tsp", "tbsp", "teaspoon", "teaspoons", "tablespoon", "tablespoons"}
+_METRIC_UNITS = {"g", "gram", "grams", "kg", "kilogram", "kilograms", "mg", "ml", "l", "cl", "dl",
+                 "milliliter", "millilitre", "liter", "litre"}
+_US_TSP, _US_TBSP, _US_CUP = 4.92892159375, 14.78676478125, 236.5882365
+
+
+def _kind(unit: str) -> str:
+    ul = (unit or "").strip().lower()
     if units.is_weight_unit(ul):
-        if ul in ("g", "gram", "grams", "kg", "kilogram", "mg"):
-            return None
-        g = units.to_grams(amt, ul)
-        return {"amount": g, "unit": "g", "approx": False}
+        return "weight"
     if units.is_volume_unit(ul):
-        dn = density_name(name)
-        if dn in _LIQUIDS or dn is None:
-            if ul in ("ml", "l", "milliliter", "millilitre", "liter", "litre", "cl", "dl"):
-                return None
-            if dn is None and ul in ("tsp", "tbsp", "teaspoon", "tablespoon", "pinch"):
-                return None                     # 1 tsp of an unknown spice stays 1 tsp
+        return "volume"
+    if ul in _COUNT_UNITS or items.has_item(ul):
+        return "count"
+    return "other"                      # pinch, to taste, can, sprig…
+
+
+def _grams_ml(line: dict) -> tuple[float | None, float | None, str]:
+    """The line as grams and as millilitres, where the tables allow; plus what it was written as."""
+    amt, ul, name = float(line["amount"]), (line.get("unit") or "").strip().lower(), line["name"]
+    kind = _kind(ul)
+    dn = density_name(name)
+    g = ml = None
+    try:
+        if kind == "weight":
+            g = units.to_grams(amt, ul)
+            ml = ingredients.weight_to_volume(dn, amt, ul, "ml") if dn else None
+        elif kind == "volume":
             ml = units.to_ml(amt, ul)
-            return {"amount": ml, "unit": "ml", "approx": False}
-        g = ingredients.volume_to_weight(dn, amt, ul, "g")
-        return {"amount": g, "unit": "g", "approx": True}
+            g = ingredients.volume_to_weight(dn, amt, ul, "g") if dn else None
+        elif kind == "count" and amt > 0:
+            who = name if items.has_item(name) else ul if items.has_item(ul) else None
+            if who:
+                g = items.count_to_weight(who, amt)
+    except (ValueError, KeyError):
+        pass
+    return g, ml, kind
+
+
+def auto_measure(line: dict, system: str) -> str:
+    """How a cook would usually measure this: liquids and spoonfuls by volume, the rest by
+    weight in metric kitchens; in US kitchens, dry goods by the cup too."""
+    kind = _kind(line.get("unit", ""))
+    if kind in ("count", "other"):
+        return kind
+    dn = density_name(line["name"])
+    if dn in _LIQUIDS:
+        return "volume"
+    if (line.get("unit") or "").strip().lower() in _SPOONS:
+        return "volume"
+    if system == "us":
+        return "volume" if dn else "weight"     # flour/sugar in cups; meat, cheese in oz/lb
+    if system == "metric":
+        return "weight"
+    return kind
+
+
+def _system_of(unit: str) -> str:
+    """The system a written unit belongs to (for 'as written' with a chosen measure)."""
+    ul = (unit or "").strip().lower()
+    if ul in _METRIC_UNITS:
+        return "metric"
+    if ul in ("oz", "ounce", "ounces", "lb", "lbs", "pound", "pounds", "cup", "cups", "floz", "fl_oz", "quart", "pint"):
+        return "us"
+    return "metric"
+
+
+def _render(g: float | None, ml: float | None, measure: str, system: str) -> dict | None:
+    if measure == "weight" and g is not None:
+        if system == "us":
+            return {"amount": g / 453.59237, "unit": "lb"} if g >= 453 else {"amount": g / 28.349523125, "unit": "oz"}
+        return {"amount": g, "unit": "g"}
+    if measure == "volume" and ml is not None:
+        if system == "us":
+            if ml >= _US_CUP / 4 - 1:
+                return {"amount": ml / _US_CUP, "unit": "cup"}
+            if ml >= _US_TBSP - 0.5:
+                return {"amount": ml / _US_TBSP, "unit": "tbsp"}
+            return {"amount": ml / _US_TSP, "unit": "tsp"}
+        if ml < 14.5:
+            return {"amount": ml / 5, "unit": "tsp"}
+        if ml < 45:
+            return {"amount": ml / 15, "unit": "tbsp"}
+        if ml >= 1000:
+            return {"amount": ml / 1000, "unit": "l"}
+        return {"amount": ml, "unit": "ml"}
     return None
 
 
-def _to_us(line: dict) -> dict | None:
-    """Grams/ml -> cups, tablespoons, teaspoons (via density for solids)."""
-    amt, unit, name = float(line["amount"]), line.get("unit", "g"), line["name"]
-    ul = unit.strip().lower()
-    approx = False
-    if units.is_volume_unit(ul):
-        if ul in ("cup", "cups", "cup_us", "tbsp", "tsp", "tablespoon", "teaspoon", "floz", "fl_oz"):
-            return None
-        ml = units.to_ml(amt, ul)
-    elif units.is_weight_unit(ul):
-        dn = density_name(name)
-        if dn is None:
-            g = units.to_grams(amt, ul)
-            if g >= 28:          # meat, cheese, starter… by weight: ounces / pounds
-                if g >= 454:
-                    return {"amount": g / 453.59237, "unit": "lb", "approx": False}
-                return {"amount": g / 28.349523125, "unit": "oz", "approx": False}
-            return None
-        ml = ingredients.weight_to_volume(dn, amt, ul, "ml")
-        approx = True
-    else:
-        return None
-    tsp, tbsp, cup = 4.92892159375, 14.78676478125, 236.5882365
-    if ml >= cup / 4 - 1:
-        out = {"amount": ml / cup, "unit": "cup"}
-    elif ml >= tbsp - 0.5:
-        out = {"amount": ml / tbsp, "unit": "tbsp"}
-    else:
-        out = {"amount": ml / tsp, "unit": "tsp"}
-    out["approx"] = approx
-    return out
+def convert_line(line: dict, mode: str, measure: str | None = None) -> dict:
+    """A display line: {name, amount, unit, text_amount, text_unit, approx, original,
+    measure (weight/volume/count/other), measure_set (the recipe's choice, or None),
+    options {weight: text|None, volume: text|None}}.
 
-
-def convert_line(line: dict, mode: str) -> dict:
-    """A display line: {name, amount, unit, text_amount, text_unit, approx, original}."""
-    out = {"name": line["name"], "amount": float(line["amount"]),
-           "unit": line.get("unit", "g"), "approx": False}
+    mode is the system (as-written, metric, us). Each ingredient is weighed or measured
+    by volume: its own choice (line["measure"] or `measure`) if it has one, else what
+    suits it in that system. 'as-written' converts only ingredients with a choice."""
+    amt, unit = float(line["amount"]), line.get("unit", "g")
+    chosen = measure if measure in MEASURES else line.get("measure") if line.get("measure") in MEASURES else None
+    g, ml, kind = _grams_ml(line)
+    system = mode if mode in ("metric", "us") else _system_of(unit)
+    want = chosen or (auto_measure(line, mode) if mode in ("metric", "us") else kind)
+    auto = auto_measure(line, mode) if mode in ("metric", "us") else kind
+    out = {"name": line["name"], "amount": amt, "unit": unit, "approx": False,
+           "measure": kind, "measure_set": chosen, "auto": auto}
     conv = None
-    try:
-        if mode == "metric":
-            conv = _to_metric(line)
-        elif mode == "us":
-            conv = _to_us(line)
-    except (ValueError, KeyError):
-        conv = None
+    same = want == kind and _system_of(unit) == system and (unit or "").strip().lower() not in _SPOONS
+    if want in MEASURES and not same and (mode in ("metric", "us") or (chosen and chosen != kind)):
+        conv = _render(g, ml, want, system)
+        # nothing to change when it's already written that way
+        if conv and conv["unit"] == (unit or "").strip().lower() and abs(conv["amount"] - amt) < 1e-9:
+            conv = None
     if conv:
         out.update(conv)
-        a, u = amount_text(line["amount"], line.get("unit", "g"))
+        out["measure"] = want
+        out["approx"] = want != kind and density_name(line["name"]) != "water"
+        a, u = amount_text(amt, unit)
         out["original"] = f"{a} {u}".strip()
+    elif want in MEASURES and kind in MEASURES:
+        out["measure"] = kind
     a, u = amount_text(out["amount"], out["unit"])
     out["text_amount"], out["text_unit"] = a, u
+    opts = {}
+    for m in MEASURES:
+        r = _render(g, ml, m, system)
+        opts[m] = (" ".join(x for x in amount_text(r["amount"], r["unit"]) if x)) if r else None
+    out["options"] = opts
     return out
 
 

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0 — 2026-12-20 · Weigh it or measure it
+
+### Changed
+- **Units are chosen per ingredient.** The switch on a recipe now picks the system
+  (*As written · Metric · US*). Within it, each ingredient is weighed or measured
+  by volume, whichever suits it: liquids in ml or cups, spoonfuls stay spoonfuls,
+  flour and sugar on the scale in metric and by the cup in US, and meat or cheese
+  in oz/lb. Water is no longer shown in grams.
+- **Tap an amount to choose** *Weigh it*, *Measure it* or *Automatic* for that
+  ingredient. The picker shows the amount each way. The choice is saved in the
+  recipe (with Undo), and cook mode, printed books and Claude follow it too.
+- Pounds read as cooks write them: "1 lb 2 oz" instead of a rounded "1 lb".
+
+### Added
+- MCP tool `set_ingredient_measure` (68 tools) and CLI `measure <recipe> <ingredient>
+  weight|volume|auto`. Ingredients accept an optional `measure` field.
+
 ## 0.3.0 — 2026-12-20 · Photos
 
 ### Added

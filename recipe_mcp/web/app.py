@@ -42,7 +42,7 @@ HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 EXAMPLES = HERE.parents[1] / "examples"
 DEMO_BOOKS = EXAMPLES / "books"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 
 # ------------------------------------------------------------------ state
@@ -341,7 +341,10 @@ def clean_recipe(body: dict, existing: dict | None = None) -> dict:
             if str(it.get("amount", "")).strip():
                 raise ValueError(f"“{it.get('amount')}” isn't a number (ingredient {nm})")
             amt, unit = (0.0, unit or "to taste")
-        ings.append({"name": nm, "amount": amt, "unit": unit or "count"})
+        line = {"name": nm, "amount": amt, "unit": unit or "count"}
+        if it.get("measure") in view.MEASURES:
+            line["measure"] = it["measure"]
+        ings.append(line)
     r["ingredients"] = ings
     r["steps"] = [str(s).strip() for s in body.get("steps", r.get("steps", [])) or [] if str(s).strip()]
     r["notes"] = str(body.get("notes", r.get("notes", "")) or "")
@@ -536,6 +539,35 @@ async def photo_edit(request: Request):
     saved = save(r)
     return JSONResponse({"photos": saved["photos"], "updated_at": saved["updated_at"],
                          "undo": k.remember_undo(before)})
+
+
+async def ingredient_measure(request: Request):
+    """{index, measure: weight | volume | null}: how this recipe shows one ingredient."""
+    k = kitchen()
+    rid, bid = request.path_params["rid"], request.path_params.get("bid")
+    try:
+        r = k.books.get_recipe(bid, rid) if bid else k.recipes.get(rid)
+    except ValueError as e:
+        return err(str(e), 404)
+    path = k.books._recipe_path(bid, rid) if bid else k.recipes.dir / f"{rid}.json"
+    body = await request.json()
+    try:
+        i = int(body.get("index"))
+        line = r["ingredients"][i]
+    except (TypeError, ValueError, IndexError):
+        return err("That ingredient isn't in the recipe any more")
+    m = body.get("measure")
+    before = {str(path.relative_to(k.data_dir)): path.read_text(encoding="utf-8")}
+    if m in view.MEASURES:
+        line["measure"] = m
+    else:
+        line.pop("measure", None)
+    try:
+        saved = (k.books.update_recipe(bid, rid, {"ingredients": r["ingredients"]}) if bid
+                 else k.recipes.update(rid, {"ingredients": r["ingredients"]}))
+    except ValueError as e:
+        return err(str(e))
+    return JSONResponse({"updated_at": saved["updated_at"], "undo": k.remember_undo(before)})
 
 
 async def recipe_duplicate(request: Request):
@@ -1191,6 +1223,8 @@ def create_app() -> Starlette:
         Route("/api/recipes/{rid}", recipe_put, methods=["PUT"]),
         Route("/api/recipes/{rid}", recipe_delete, methods=["DELETE"]),
         Route("/api/recipes/{rid}/duplicate", recipe_duplicate, methods=["POST"]),
+        Route("/api/recipes/{rid}/measure", ingredient_measure, methods=["POST"]),
+        Route("/api/books/{bid}/recipes/{rid}/measure", ingredient_measure, methods=["POST"]),
         Route("/api/recipes/{rid}/photos", photo_add, methods=["POST"]),
         Route("/api/recipes/{rid}/photos/{pid}", photo_edit, methods=["PUT", "DELETE"]),
         Route("/api/books/{bid}/recipes/{rid}/photos", photo_add, methods=["POST"]),

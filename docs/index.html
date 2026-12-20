@@ -142,7 +142,7 @@
       <a class="btn ghost" href="#cookbook">See the Cookbook</a>
       <a class="btn ghost" href="https://github.com/mnavas/recipe-mcp">View on GitHub</a>
     </div>
-    <p class="note">Python · <b>67 tools</b> · a web Cookbook · no API keys · your recipes stay on your computer</p>
+    <p class="note">Python · <b>68 tools</b> · a web Cookbook · no API keys · your recipes stay on your computer</p>
     <img class="shot hero-shot" src="screenshots/cookbook-recipe.jpg" alt="The Cookbook showing a sourdough loaf scaled in cups with baker's percentages, timers in the steps, and the Ask Claude panel" loading="eager">
   </div>
 
@@ -152,7 +152,7 @@
       <p class="sub">A warm, paper-like web app on top of the same tools. Open it from your app grid, or on your phone over Wi-Fi with a QR code.</p>
       <div class="grid">
         <div class="card"><div class="ic">📖</div><h3>Browse &amp; edit</h3><p>Search and tags, a readable recipe page, inline editing that saves as you type. Paste a whole ingredient list and it's split into rows. Every delete can be undone.</p></div>
-        <div class="card"><div class="ic">⚖️</div><h3>Scale &amp; convert live</h3><p>½× 2× 3×, by servings or total weight, grams ↔ cups, baker's % for breads, and notes for your altitude, worked out by the server's own maths.</p></div>
+        <div class="card"><div class="ic">⚖️</div><h3>Scale &amp; convert live</h3><p>½× 2× 3×, by servings or total weight. Metric or US, with each ingredient measured the way cooks do: water in ml or cups, flour weighed. Tap an amount to change it. Baker's % and altitude notes too.</p></div>
         <div class="card"><div class="ic">⏱️</div><h3>Cook mode</h3><p>Big type, one step at a time. Tick off ingredients as you go. Timers come straight from the text: “rest 30 min” becomes a 30:00 timer.</p></div>
         <div class="card"><div class="ic">✨</div><h3>Ask Claude, beside the recipe</h3><p>Claude Code runs with only the recipe tools. It knows which recipe you're on: “make this for 6”, “convert to cups and save it”. Changes show up live, each with Undo.</p></div>
         <div class="card"><div class="ic">📷</div><h3>Photos, with or without words</h3><p>A photo of the dish becomes the cover. Photos of a step show up beside it, and in cook mode. Each one can have a caption, and all of them go into the PDF.</p></div>
@@ -298,7 +298,7 @@ npx @modelcontextprotocol/inspector \
 
   <section id="tools">
     <div class="wrap">
-      <h2>The 67 tools</h2>
+      <h2>The 68 tools</h2>
       <p class="sub">Each is a typed MCP tool your client can call directly.</p>
       <div class="tools">
         <div class="tool"><code>convert_weight</code><span>mg·g·kg·oz·lb·stone</span></div>
@@ -362,6 +362,7 @@ npx @modelcontextprotocol/inspector \
         <div class="tool"><code>update_book_recipe</code><span>headnote, status, notes</span></div>
         <div class="tool"><code>refresh_book_recipe</code><span>re-copy the original</span></div>
         <div class="tool"><code>export_book_markdown</code><span>manuscript in house style</span></div>
+        <div class="tool"><code>set_ingredient_measure</code><span>weigh it or measure it</span></div>
         <div class="tool"><code>list_recipe_photos</code><span>what each photo shows</span></div>
         <div class="tool"><code>add_recipe_photo</code><span>dish or step, with a caption</span></div>
         <div class="tool"><code>update_recipe_photo</code><span>caption, step, cover</span></div>

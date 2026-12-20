@@ -46,7 +46,13 @@ def _validate_ingredients(items) -> list[dict]:
             amount = float(it["amount"])
         except (TypeError, ValueError):
             raise ValueError(f"ingredient {it.get('name')!r} has a non-numeric amount")
-        out.append({"name": str(it["name"]), "amount": amount, "unit": str(it.get("unit", "g"))})
+        line = {"name": str(it["name"]), "amount": amount, "unit": str(it.get("unit", "g"))}
+        m = it.get("measure")
+        if m in ("weight", "volume"):          # how the cook wants it shown: weighed or by volume
+            line["measure"] = m
+        elif m not in (None, "", "auto"):
+            raise ValueError(f"ingredient {it['name']!r}: measure must be weight, volume or auto")
+        out.append(line)
     return out
 
 

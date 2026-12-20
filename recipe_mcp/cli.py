@@ -244,6 +244,13 @@ def _photos(args) -> int:
     return 0
 
 
+def _measure(args) -> int:
+    from . import server
+    res = server.set_ingredient_measure(args.recipe, args.ingredient, args.measure, args.book)
+    print(f"{res['ingredient']}: {args.measure} · metric {res['shown']['metric']} · US {res['shown']['us']}")
+    return 0
+
+
 def _import_package(args) -> int:
     from pathlib import Path
     from . import publish
@@ -325,6 +332,13 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument("--title", help="title for a recipe export")
     ex.add_argument("-o", "--output", help="file or folder to write")
     ex.set_defaults(func=_export)
+
+    me = sub.add_parser("measure", help="show one ingredient weighed, by volume, or auto")
+    me.add_argument("recipe", help="recipe id")
+    me.add_argument("ingredient", help="ingredient name as in the recipe")
+    me.add_argument("measure", choices=["weight", "volume", "auto"])
+    me.add_argument("--book", help="the book's edition of the recipe")
+    me.set_defaults(func=_measure)
 
     ph = sub.add_parser("photos", help="list, add, caption or remove a recipe's photos")
     ph.add_argument("recipe", help="recipe id")

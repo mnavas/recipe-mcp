@@ -11,7 +11,7 @@ from mcp.server.mcpserver import MCPServer
 
 from pathlib import Path
 
-from . import (altitude, assistant, books, conditions, photos, config, cooking, ingredients,
+from . import (altitude, assistant, books, conditions, config, display, photos, cooking, ingredients,
                items, pans, publish, salt, scaling, storage, temperature, units, yeast)
 
 mcp = MCPServer("recipe-mcp")
@@ -376,6 +376,33 @@ def delete_recipe(recipe_id: str) -> dict:
 def update_recipe(recipe_id: str, patch: dict[str, Any]) -> dict:
     """Patch fields of a stored recipe (name, ingredients, steps, notes, tags...)."""
     return _RECIPES.update(recipe_id, patch)
+
+
+@mcp.tool()
+def set_ingredient_measure(recipe_id: str, ingredient: str, measure: str,
+                           book_id: str | None = None) -> dict:
+    """Choose how one ingredient is shown: "weight" (weighed: g / oz), "volume" (ml,
+    spoons, cups) or "auto" (liquids and spoonfuls by volume, the rest by weight in
+    metric, dry goods by the cup in US). The stored amount doesn't change; the Cookbook,
+    cook mode and printed books follow the choice. book_id: the book's edition."""
+    r = _BOOKS.get_recipe(book_id, recipe_id) if book_id else _RECIPES.get(recipe_id)
+    key = ingredient.strip().lower()
+    line = next((l for l in r["ingredients"] if l["name"].strip().lower() == key), None)
+    if line is None:
+        raise ValueError(f"{ingredient!r} is not in recipe {recipe_id!r}")
+    if measure in ("weight", "volume"):
+        line["measure"] = measure
+    elif measure in ("auto", "", None):
+        line.pop("measure", None)
+    else:
+        raise ValueError("measure must be weight, volume or auto")
+    patch = {"ingredients": r["ingredients"]}
+    saved = _BOOKS.update_recipe(book_id, recipe_id, patch) if book_id else _RECIPES.update(recipe_id, patch)
+    return {"ingredient": line["name"], "measure": measure,
+            "shown": {m: " ".join(x for x in (display.convert_line(line, m)["text_amount"],
+                                              display.convert_line(line, m)["text_unit"]) if x)
+                      for m in ("metric", "us")},
+            "updated_at": saved["updated_at"]}
 
 
 @mcp.tool()
