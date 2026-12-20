@@ -20,7 +20,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from . import display, temperature
+from . import display, photos as photos_mod, temperature
 from .books import DEFAULT_STYLE, BookStore
 from .storage import RecipeStore, slugify
 
@@ -48,8 +48,14 @@ def amount_text(line: dict, units: str) -> str:
 _TEMP = re.compile(r"(\d{2,3})\s*(?:°|º|degrees?\s*)?\s*([CF])\b(?!\w)")
 
 
+# "190C/375F" or "190 °C (375 °F)": one temperature written twice; keep the first
+_TEMP_PAIR = re.compile(r"(\d{2,3})\s*(?:°|º)?\s*([CF])\b\s*(?:/|\(|or\s)\s*(\d{2,3})\s*(?:°|º)?\s*([CF])\b\)?")
+
+
 def temps(text: str, style: str) -> str:
     """'245C' -> '245 °C (475 °F)' following the house style (c, f, c+f)."""
+    text = _TEMP_PAIR.sub(lambda m: f"{m.group(1)} {m.group(2)}" if m.group(2).upper() != m.group(4).upper()
+                          else m.group(0), text)
     def fix(m):
         v, u = float(m.group(1)), m.group(2).upper()
         c = v if u == "C" else temperature.convert_temperature(v, "F", "C")
@@ -83,7 +89,33 @@ def styled_recipe(r: dict, style: dict) -> dict:
         "steps": [temps(s, st["temperature"]) for s in r.get("steps", [])],
         "notes": temps(r.get("notes", ""), st["temperature"]),
         "source": r.get("source", ""), "tags": r.get("tags", []),
+        "photos": photos_mod.clean(r.get("photos"), len(r.get("steps") or [])),
     }
+
+
+def _photo_dir(recipes: RecipeStore) -> Path:
+    return recipes.dir.parent / "photos"
+
+
+def _photo_files(recipe_list) -> list[str]:
+    """File names of every photo the recipes use, in order, once each."""
+    seen = []
+    for r in recipe_list:
+        for ph in photos_mod.clean(r.get("photos"), len(r.get("steps") or [])):
+            n = photos_mod.file_name(ph)
+            if n not in seen:
+                seen.append(n)
+    return seen
+
+
+def _write_photos(z: zipfile.ZipFile, folder: Path, names: list[str], prefix: str = "photos/") -> int:
+    n = 0
+    for name in names:
+        p = folder / name
+        if p.exists():
+            z.write(p, prefix + name)
+            n += 1
+    return n
 
 
 def _plural(unit: str, n: float) -> str:
@@ -110,17 +142,23 @@ def export_package(recipes: RecipeStore, books: BookStore, *, recipe_ids: list[s
             manifest["title"] = title or b["title"]
             manifest["book"] = b["id"]
             z.writestr(f"book/{b['id']}/book.json", json.dumps(b, indent=2, ensure_ascii=False))
+            used = []
             for ch, rs in books.recipes_in_order(book_id):
                 for r in rs:
                     z.writestr(f"book/{b['id']}/recipes/{r['id']}.json", json.dumps(r, indent=2, ensure_ascii=False))
                     manifest["recipes"].append(r["id"])
+                    used.append(r)
+            manifest["photos"] = _write_photos(z, _photo_dir(recipes), _photo_files(used))
             name = f"{b['id']}.cookbook.zip"
         else:
             ids = recipe_ids if recipe_ids is not None else [s["id"] for s in recipes.list()]
+            used = []
             for rid in ids:
                 r = recipes.get(rid)
                 z.writestr(f"recipes/{rid}.json", json.dumps(r, indent=2, ensure_ascii=False))
                 manifest["recipes"].append(rid)
+                used.append(r)
+            manifest["photos"] = _write_photos(z, _photo_dir(recipes), _photo_files(used))
             name = f"{slugify(title) if title else 'recipes'}.cookbook.zip"
         manifest["title"] = manifest["title"] or f"{len(manifest['recipes'])} recipes"
         z.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
@@ -144,7 +182,8 @@ def _read_package(data: bytes) -> dict:
             if not isinstance(r, dict) or "name" not in r or "ingredients" not in r:
                 raise ValueError("The JSON doesn't look like a recipe (it needs name and ingredients)")
             recs[r.get("id") or slugify(r["name"])] = r
-        return {"manifest": {"title": f"{len(recs)} recipe(s)"}, "recipes": recs, "book": None, "book_recipes": {}}
+        return {"manifest": {"title": f"{len(recs)} recipe(s)"}, "recipes": recs, "book": None, "book_recipes": {},
+                "photos": {}}
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile:
@@ -153,13 +192,17 @@ def _read_package(data: bytes) -> dict:
         names = z.namelist()
         if any(n.startswith("/") or ".." in n.split("/") for n in names):
             raise ValueError("The package has unsafe file names")
-        if sum(i.file_size for i in z.infolist()) > 50 * 1024 * 1024:
+        if sum(i.file_size for i in z.infolist()) > 300 * 1024 * 1024:
             raise ValueError("The package is too big")
         manifest = json.loads(z.read("manifest.json")) if "manifest.json" in names else {}
         if manifest and manifest.get("format") != FORMAT:
             raise ValueError("That zip isn't a recipe-mcp cookbook package")
-        out = {"manifest": manifest, "recipes": {}, "book": None, "book_recipes": {}}
+        out = {"manifest": manifest, "recipes": {}, "book": None, "book_recipes": {}, "photos": {}}
         for n in names:
+            parts = n.split("/")
+            if parts[0] == "photos" and len(parts) == 2 and photos_mod.ID_RE.match(parts[1].rpartition(".")[0]):
+                out["photos"][parts[1]] = z.read(n)
+                continue
             if not n.endswith(".json") or n == "manifest.json":
                 continue
             j = json.loads(z.read(n))
@@ -187,7 +230,8 @@ def preview_package(recipes: RecipeStore, books: BookStore, data: bytes) -> dict
         book = {"title": b.get("title"), "author": b.get("author", ""),
                 "n_recipes": len(pkg["book_recipes"]), "n_chapters": len(b.get("chapters", [])),
                 "exists": any(x["title"] == b.get("title") for x in books.list())}
-    return {"title": pkg["manifest"].get("title", ""), "recipes": rows, "book": book}
+    return {"title": pkg["manifest"].get("title", ""), "recipes": rows, "book": book,
+            "photos": len(pkg["photos"])}
 
 
 def import_package(recipes: RecipeStore, books: BookStore, data: bytes, *,
@@ -197,6 +241,10 @@ def import_package(recipes: RecipeStore, books: BookStore, data: bytes, *,
     pkg = _read_package(data)
     choices = choices or {}
     added, replaced, skipped = [], [], []
+    if pkg["photos"]:
+        store = photos_mod.PhotoStore(recipes.dir.parent)
+        for name, blob in pkg["photos"].items():
+            store.put_raw(name, blob)
 
     def put_household(rid: str, r: dict):
         mode = choices.get(rid, on_conflict)
@@ -239,13 +287,25 @@ def import_package(recipes: RecipeStore, books: BookStore, data: bytes, *,
             if add_book_recipes_to_household:
                 put_household(rid, r)
         books.update(book_id, {"chapters": b.get("chapters", [])})
-    return {"added": added, "replaced": replaced, "skipped": skipped, "book": book_id}
+    return {"added": added, "replaced": replaced, "skipped": skipped, "book": book_id,
+            "photos": len(pkg["photos"])}
 
 
 # -------------------------------------------------------------- markdown
+def _md_img(ph: dict, indent: str = "") -> list[str]:
+    cap = ph["caption"].replace("]", ")").replace("[", "(")
+    out = [f"{indent}![{cap}](photos/{photos_mod.file_name(ph)})"]
+    if ph["caption"]:
+        out.append(f"{indent}*{ph['caption']}*")
+    return out
+
+
 def _md_recipe(s: dict, level: int = 2) -> str:
     h = "#" * level
     out = [f"{h} {s['name']}", ""]
+    dish = [p for p in s.get("photos", []) if p["step"] is None]
+    if dish:
+        out += _md_img(dish[0]) + [""]
     if s["headnote"]:
         out += [f"*{s['headnote'].strip()}*", ""]
     out += [f"**Makes** {s['makes']}", "", f"{h}# Ingredients", ""]
@@ -254,12 +314,46 @@ def _md_recipe(s: dict, level: int = 2) -> str:
     out += ["", f"{h}# Method", ""]
     for n, st in enumerate(s["steps"], 1):
         out.append(f"{n}. {st}")
+        for ph in (p for p in s.get("photos", []) if p["step"] == n - 1):
+            out += [""] + _md_img(ph, "   ") + [""]
     if s["notes"].strip():
         out += ["", f"> {s['notes'].strip()}".replace("\n", "\n> ")]
+    if len(dish) > 1:
+        out += ["", f"{h}# Photos", ""]
+        for ph in dish[1:]:
+            out += _md_img(ph) + [""]
     if s["source"]:
         out += ["", f"*Source: {s['source']}*"]
     out.append("")
     return "\n".join(out)
+
+
+def markdown_bundle(md: str, recipe_list, recipes: RecipeStore, name: str) -> tuple[bytes, str, str]:
+    """The Markdown alone, or a zip of it with its photos/ folder when it has photos.
+    Returns (bytes, filename, media type)."""
+    names = _photo_files(recipe_list)
+    if not names:
+        return md.encode("utf-8"), f"{name}.md", "text/markdown; charset=utf-8"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(f"{name}/{name}.md", md)
+        _write_photos(z, _photo_dir(recipes), names, f"{name}/photos/")
+    return buf.getvalue(), f"{name}-markdown.zip", "application/zip"
+
+
+def write_markdown(md: str, recipe_list, recipes: RecipeStore, path: Path) -> dict:
+    """Write Markdown to a file, with a photos/ folder beside it when it has photos."""
+    path.write_text(md, encoding="utf-8")
+    names = _photo_files(recipe_list)
+    if names:
+        dest = path.parent / "photos"
+        dest.mkdir(exist_ok=True)
+        import shutil
+        for n in names:
+            src = _photo_dir(recipes) / n
+            if src.exists():
+                shutil.copy2(src, dest / n)
+    return {"written": str(path), "characters": len(md), "photos": len(names)}
 
 
 def book_markdown(books: BookStore, book_id: str) -> str:
@@ -311,13 +405,21 @@ def print_html(title: str, sections: list[tuple[dict, list[dict]]], *, subtitle:
             s = styled_recipe(r, st)
             toc.append(f'<li><a href="#r-{e(s["id"] or "")}">{e(s["name"])}</a></li>')
             ings = "".join(f'<li><b>{e(i["amount"])}</b> {e(i["name"])}</li>' for i in s["ingredients"])
-            steps = "".join(f"<li>{e(x)}</li>" for x in s["steps"])
+            def fig(ph, cls):
+                cap = f"<figcaption>{e(ph['caption'])}</figcaption>" if ph["caption"] else ""
+                return (f'<figure class="{cls}"><img src="/photos/{photos_mod.file_name(ph)}" '
+                        f'alt="{e(ph["caption"])}">{cap}</figure>')
+            dish = [p for p in s["photos"] if p["step"] is None]
+            steps = "".join(f"<li>{e(x)}{''.join(fig(p, 'stepfig') for p in s['photos'] if p['step'] == i)}</li>"
+                            for i, x in enumerate(s["steps"]))
             body.append(f'''<article class="recipe" id="r-{e(s["id"] or "")}">
+  {fig(dish[0], "hero") if dish else ""}
   <h2>{e(s["name"])}</h2>
   {f'<p class="head">{e(s["headnote"])}</p>' if s["headnote"] else ""}
   <p class="makes">Makes {e(s["makes"])}</p>
   <div class="cols"><ul class="ings">{ings}</ul><ol class="steps">{steps}</ol></div>
   {f'<p class="notes">{e(s["notes"])}</p>' if s["notes"].strip() else ""}
+  {f'<div class="more">{"".join(fig(p, "small") for p in dish[1:])}</div>' if len(dish) > 1 else ""}
   {f'<p class="src">{e(s["source"])}</p>' if s["source"] else ""}
 </article>''')
     size = {"A5": "A5", "A4": "A4", "letter": "letter", "6x9": "6in 9in"}.get(page, "A5")
@@ -351,6 +453,12 @@ h1, h2 {{ font-family: Fraunces, Georgia, serif; font-weight: 600; letter-spacin
 .steps {{ margin: 0; padding-left: 16px; }} .steps li {{ margin: 0 0 7px; break-inside: avoid; }}
 .steps li::marker {{ font: 600 11pt Fraunces, serif; color: #C9700C; }}
 .notes {{ margin-top: 10px; padding: 8px 10px; background: #FBF4E7; border-left: 2.5pt solid #E08A1E; font-size: 9.5pt; white-space: pre-wrap; }}
+figure {{ margin: 0; break-inside: avoid; }}
+figure img {{ display: block; width: 100%; object-fit: cover; border-radius: 2mm; }}
+figcaption {{ font: italic 8.5pt/1.4 Fraunces, serif; color: #6b5b48; margin-top: 3px; }}
+.hero {{ margin: 0 0 6mm; }} .hero img {{ max-height: 72mm; }}
+.stepfig {{ margin: 5px 0 2px; max-width: 55%; }} .stepfig img {{ max-height: 42mm; }}
+.more {{ display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 8px; }} .more img {{ height: 36mm; }}
 .src {{ font-size: 8.5pt; color: #8a7a66; font-style: italic; }}
 .bar {{ position: sticky; top: 0; background: #2A211B; color: #FAF5EA; padding: 10px 16px; display: flex; gap: 12px; align-items: center;
   font: 14px Inter, sans-serif; }}
@@ -384,6 +492,19 @@ def embed_fonts(page: str) -> str:
             uri = "data:font/woff2;base64," + base64.b64encode(p.read_bytes()).decode()
             page = page.replace(f"/static/fonts/{f}", uri)
     return page
+
+
+def embed_photos(page: str, folder: Path) -> str:
+    """Put the photos inside a print page saved to disk, so it works on its own."""
+    import base64
+
+    def one(m):
+        p = folder / m.group(1)
+        if not p.exists():
+            return m.group(0)
+        kind = "png" if p.suffix == ".png" else "webp" if p.suffix == ".webp" else "jpeg"
+        return f'src="data:image/{kind};base64,{base64.b64encode(p.read_bytes()).decode()}"'
+    return re.sub(r'src="/photos/([0-9a-f]{16}\.(?:jpg|png|webp))"', one, page)
 
 
 def book_print_html(books: BookStore, book_id: str, page: str = "A5") -> str:

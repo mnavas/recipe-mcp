@@ -190,7 +190,11 @@ def _export(args) -> int:
                 publish.recipes_markdown(store, ids or [r["id"] for r in store.list()],
                                          title=args.title or "My recipes", units=args.units))
         out = out or Path(f"{args.book or 'recipes'}.md")
-        out.write_text(text, encoding="utf-8")
+        used = ([r for _, rs in bs.recipes_in_order(args.book) for r in rs] if args.book else
+                [store.get(i) for i in (ids or [r["id"] for r in store.list()])])
+        res = publish.write_markdown(text, used, store, out)
+        if res["photos"]:
+            print(f"wrote {res['photos']} photo(s) to {out.parent / 'photos'}")
     else:  # html (print it to PDF from a browser)
         if args.book:
             text = publish.book_print_html(bs, args.book, page=args.page)
@@ -199,8 +203,44 @@ def _export(args) -> int:
             text = publish.print_html(args.title or "My recipes", [({"title": ""}, recs)],
                                       style={"units": args.units}, page=args.page)
         out = out or Path(f"{args.book or 'recipes'}.html")
-        out.write_text(publish.embed_fonts(text), encoding="utf-8")
+        out.write_text(publish.embed_photos(publish.embed_fonts(text), store.dir.parent / "photos"),
+                       encoding="utf-8")
     print(f"wrote {out}")
+    return 0
+
+
+def _photos(args) -> int:
+    """List, add, change or remove a recipe's photos."""
+    from . import photos
+    store, bs = _store(), _books_store()
+    if args.book:
+        r = bs.get_recipe(args.book, args.recipe)
+        save = lambda x: bs.update_recipe(args.book, args.recipe, {"photos": x["photos"]})  # noqa: E731
+    else:
+        r = store.get(args.recipe)
+        save = lambda x: store.update(args.recipe, {"photos": x["photos"]})  # noqa: E731
+    step = None if not args.step else args.step - 1
+    if args.add:
+        entry = photos.PhotoStore(store.dir.parent).add_file(args.add)
+        photos.attach(r, entry, caption=args.caption or "", step=step)
+        save(r)
+        print(f"added photo {entry['id']} ({entry['w']}×{entry['h']})")
+    elif args.remove:
+        if not photos.detach(r, args.remove):
+            print(f"no photo {args.remove} in {r['name']}")
+            return 1
+        save(r)
+        print(f"removed photo {args.remove}")
+    elif args.set:
+        photos.edit(r, args.set, caption=args.caption,
+                    step="keep" if args.step is None else step)
+        save(r)
+        print(f"updated photo {args.set}")
+    rows = photos.describe(r)
+    if not rows:
+        print(f"{r['name']}: no photos yet")
+    for n, p in enumerate(rows, 1):
+        print(f"{n}. {p['id']}  {p['shows']:<10} {p['size']:>11}  {p['caption']}")
     return 0
 
 
@@ -285,6 +325,16 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument("--title", help="title for a recipe export")
     ex.add_argument("-o", "--output", help="file or folder to write")
     ex.set_defaults(func=_export)
+
+    ph = sub.add_parser("photos", help="list, add, caption or remove a recipe's photos")
+    ph.add_argument("recipe", help="recipe id")
+    ph.add_argument("--add", metavar="IMAGE", help="add this image file")
+    ph.add_argument("--set", metavar="PHOTO_ID", help="change this photo's caption or step")
+    ph.add_argument("--remove", metavar="PHOTO_ID", help="take this photo off the recipe")
+    ph.add_argument("--caption", help="text shown with the photo")
+    ph.add_argument("--step", type=int, help="the step it shows, from 1 (0 = the dish)")
+    ph.add_argument("--book", help="work on this book's edition of the recipe")
+    ph.set_defaults(func=_photos)
 
     ip = sub.add_parser("import-package", help="import a .cookbook.zip (or recipe .json)")
     ip.add_argument("file")

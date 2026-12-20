@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.3.0 — 2026-12-20 · Photos
+
+### Added
+- **Photos of the dish and of each step.** Add them on the recipe page with
+  *Add photos*, the 📷 button beside a step, drag and drop, or paste. On a phone
+  you can take the photo straight from the camera. Each photo can have a caption,
+  or none.
+- The first photo of the dish becomes the recipe's **cover**: at the top of the page,
+  in the recipe list and on the book page. Click any photo to see it large, write
+  its caption, move it to a step, make it the cover or remove it (with Undo).
+- **Cook mode** shows each step's photos under the step.
+- In the editor, photos **move with their step** when you reorder steps. Deleting a
+  step moves its photos to the dish.
+- **Exports carry the photos**: in the PDF (cover above the recipe, step photos
+  under their step, with captions), in `.cookbook.zip` packages, and with Markdown
+  (a zip with a `photos/` folder, or a `photos/` folder next to the file from the CLI).
+- A book's edition keeps its own set of photos, like its other fields.
+- MCP tools `list_recipe_photos`, `add_recipe_photo`, `update_recipe_photo`,
+  `remove_recipe_photo` (67 tools in all), and the CLI command `photos`.
+- Photos are made upright from the camera's orientation, kept at most 2400 px on
+  the long side, and stored once in `<data dir>/photos/`. They stay out of git with
+  the rest of your cookbook.
+
+### Fixed
+- A temperature written twice ("190C/375F") printed twice in the house style.
+
 ## 0.2.0 — 2026-12-20 · The Cookbook
 
 ### Added

@@ -90,7 +90,7 @@
   /* cookbook */
   .shot{display:block;width:100%;border-radius:16px;border:1px solid var(--line);box-shadow:var(--shadow);background:var(--panel)}
   .hero-shot{margin-top:40px}
-  #cookbook .grid{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+  #cookbook .grid{grid-template-columns:repeat(auto-fit,minmax(225px,1fr))}
   .duo{display:grid;gap:22px;grid-template-columns:2.6fr 1fr;align-items:start;margin-top:22px}
   .duo figure{margin:0}
   .duo figcaption{color:var(--muted);font-size:13.5px;margin-top:8px}
@@ -142,7 +142,7 @@
       <a class="btn ghost" href="#cookbook">See the Cookbook</a>
       <a class="btn ghost" href="https://github.com/mnavas/recipe-mcp">View on GitHub</a>
     </div>
-    <p class="note">Python · <b>63 tools</b> · a web Cookbook · no API keys · your recipes stay on your computer</p>
+    <p class="note">Python · <b>67 tools</b> · a web Cookbook · no API keys · your recipes stay on your computer</p>
     <img class="shot hero-shot" src="screenshots/cookbook-recipe.jpg" alt="The Cookbook showing a sourdough loaf scaled in cups with baker's percentages, timers in the steps, and the Ask Claude panel" loading="eager">
   </div>
 
@@ -155,6 +155,7 @@
         <div class="card"><div class="ic">⚖️</div><h3>Scale &amp; convert live</h3><p>½× 2× 3×, by servings or total weight, grams ↔ cups, baker's % for breads, and notes for your altitude, worked out by the server's own maths.</p></div>
         <div class="card"><div class="ic">⏱️</div><h3>Cook mode</h3><p>Big type, one step at a time. Tick off ingredients as you go. Timers come straight from the text: “rest 30 min” becomes a 30:00 timer.</p></div>
         <div class="card"><div class="ic">✨</div><h3>Ask Claude, beside the recipe</h3><p>Claude Code runs with only the recipe tools. It knows which recipe you're on: “make this for 6”, “convert to cups and save it”. Changes show up live, each with Undo.</p></div>
+        <div class="card"><div class="ic">📷</div><h3>Photos, with or without words</h3><p>A photo of the dish becomes the cover. Photos of a step show up beside it, and in cook mode. Each one can have a caption, and all of them go into the PDF.</p></div>
         <div class="card"><div class="ic">📥</div><h3>Import anything</h3><p>Paste text or a link and Claude structures it for you to check. Or open a friend's <code>.cookbook.zip</code>: see what's inside and choose what to do with each duplicate.</p></div>
         <div class="card"><div class="ic">🖨️</div><h3>Write &amp; publish a book</h3><p>Chapters, a headnote and status for each recipe, a house style for units and temperatures. Export to PDF (A5, 6×9 in, A4, Letter), Markdown for your editor, or a shareable package.</p></div>
       </div>
@@ -297,7 +298,7 @@ npx @modelcontextprotocol/inspector \
 
   <section id="tools">
     <div class="wrap">
-      <h2>The 63 tools</h2>
+      <h2>The 67 tools</h2>
       <p class="sub">Each is a typed MCP tool your client can call directly.</p>
       <div class="tools">
         <div class="tool"><code>convert_weight</code><span>mg·g·kg·oz·lb·stone</span></div>
@@ -361,6 +362,10 @@ npx @modelcontextprotocol/inspector \
         <div class="tool"><code>update_book_recipe</code><span>headnote, status, notes</span></div>
         <div class="tool"><code>refresh_book_recipe</code><span>re-copy the original</span></div>
         <div class="tool"><code>export_book_markdown</code><span>manuscript in house style</span></div>
+        <div class="tool"><code>list_recipe_photos</code><span>what each photo shows</span></div>
+        <div class="tool"><code>add_recipe_photo</code><span>dish or step, with a caption</span></div>
+        <div class="tool"><code>update_recipe_photo</code><span>caption, step, cover</span></div>
+        <div class="tool"><code>remove_recipe_photo</code><span>take one off</span></div>
         <div class="tool"><code>export_cookbook_package</code><span>.cookbook.zip to share</span></div>
         <div class="tool"><code>import_cookbook_package</code><span>preview, then import</span></div>
       </div>

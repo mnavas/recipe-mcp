@@ -26,6 +26,10 @@ MODELS = {
 
 FRIENDLY = {
     "list_recipes": "Looking through your recipes",
+    "list_recipe_photos": "Looking at the photos of {recipe}",
+    "add_recipe_photo": "Adding a photo to {recipe}",
+    "update_recipe_photo": "Changing a photo of {recipe}",
+    "remove_recipe_photo": "Taking a photo off {recipe}",
     "search_recipes": "Searching your recipes",
     "get_recipe": "Reading {recipe}",
     "save_recipe": "Saving {name}",

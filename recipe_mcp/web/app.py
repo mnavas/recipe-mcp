@@ -30,6 +30,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from .. import config as config_mod
+from .. import photos as photos_mod
 from .. import publish
 from ..books import STATUSES, UNIT_STYLES, BookStore
 from ..cooking import CookingStore
@@ -41,7 +42,7 @@ HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 EXAMPLES = HERE.parents[1] / "examples"
 DEMO_BOOKS = EXAMPLES / "books"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 # ------------------------------------------------------------------ state
@@ -55,6 +56,7 @@ class Kitchen:
         self.recipes = RecipeStore(self.data_dir)
         self.cooking = CookingStore(self.data_dir, self.recipes)
         self.books = BookStore(self.data_dir, self.recipes)
+        self.photos = photos_mod.PhotoStore(self.data_dir)
         self.uploads: dict[str, bytes] = {}
         self.trash = self.data_dir / "trash"
         self.trash.mkdir(exist_ok=True)
@@ -235,6 +237,7 @@ class Kitchen:
                         "servings": r.get("servings", 1), "yield_unit": r.get("yield_unit", "serving"),
                         "tags": r.get("tags", []), "n_ingredients": len(r.get("ingredients", [])),
                         "n_steps": len(r.get("steps", [])), "updated_at": r.get("updated_at", ""),
+                        "cover": _cover(r),
                         "search": " ".join([r.get("name", ""), " ".join(r.get("tags", [])),
                                             " ".join(i.get("name", "") for i in r.get("ingredients", [])),
                                             r.get("notes", "")]).lower()})
@@ -351,7 +354,17 @@ def clean_recipe(body: dict, existing: dict | None = None) -> dict:
             seen.add(t)
             out.append(t)
     r["tags"] = out
+    r["photos"] = photos_mod.clean(body.get("photos", r.get("photos")), len(r["steps"]))
     return r
+
+
+def _cover(r: dict) -> str | None:
+    """File name of the recipe's cover: its first photo of the dish (else any photo)."""
+    ph = r.get("photos") or []
+    if not ph:
+        return None
+    first = next((p for p in ph if p.get("step") is None), ph[0])
+    return photos_mod.file_name(first) if photos_mod.ID_RE.match(str(first.get("id", ""))) else None
 
 
 def describe_path(rel: str, text: str | None) -> dict:
@@ -457,6 +470,74 @@ async def recipe_put(request: Request):
     return JSONResponse(r)
 
 
+# -- photos
+async def photo_file(request: Request):
+    k = kitchen()
+    name = request.path_params["name"]
+    stem = name.rpartition(".")[0] or name
+    p = k.photos.path(stem, thumb=request.query_params.get("t") == "1")
+    if not p:
+        return err("No such photo", 404)
+    return FileResponse(p, headers={"Cache-Control": "private, max-age=31536000, immutable"})
+
+
+def _photo_target(k: Kitchen, request: Request):
+    """(recipe dict, save(recipe), file path for undo) for a household recipe or a book's edition."""
+    rid, bid = request.path_params["rid"], request.path_params.get("bid")
+    if bid:
+        r = k.books.get_recipe(bid, rid)
+        return r, (lambda x: k.books.update_recipe(bid, rid, {"photos": x["photos"]})), k.books._recipe_path(bid, rid)
+    r = k.recipes.get(rid)
+    return r, (lambda x: k.recipes.update(rid, {"photos": x["photos"]})), k.recipes.dir / f"{rid}.json"
+
+
+async def photo_add(request: Request):
+    """Raw image body; ?caption=…&step=N (0-based; leave out for the dish)."""
+    k = kitchen()
+    try:
+        r, save, path = _photo_target(k, request)
+    except ValueError as e:
+        return err(str(e), 404)
+    data = await request.body()
+    q = request.query_params
+    try:
+        entry = await asyncio.to_thread(k.photos.add, data)
+        step = q.get("step")
+        before = {str(path.relative_to(k.data_dir)): path.read_text(encoding="utf-8")}
+        new = photos_mod.attach(r, entry, caption=q.get("caption", ""),
+                                step=None if step in (None, "", "dish") else int(step))
+    except (ValueError, RuntimeError) as e:
+        return err(str(e))
+    saved = save(r)
+    return JSONResponse({"photo": new, "photos": saved["photos"], "updated_at": saved["updated_at"],
+                         "undo": k.remember_undo(before)})
+
+
+async def photo_edit(request: Request):
+    k = kitchen()
+    try:
+        r, save, path = _photo_target(k, request)
+    except ValueError as e:
+        return err(str(e), 404)
+    try:
+        body = await request.json() if request.method == "PUT" else {}
+    except json.JSONDecodeError:
+        body = {}
+    before = {str(path.relative_to(k.data_dir)): path.read_text(encoding="utf-8")}
+    try:
+        if request.method == "DELETE":
+            if not photos_mod.detach(r, request.path_params["pid"]):
+                return err("That photo is already gone", 404)
+        else:
+            photos_mod.edit(r, request.path_params["pid"], caption=body.get("caption"),
+                            step=body["step"] if "step" in body else "keep", position=body.get("position"))
+    except (ValueError, TypeError) as e:
+        return err(str(e))
+    saved = save(r)
+    return JSONResponse({"photos": saved["photos"], "updated_at": saved["updated_at"],
+                         "undo": k.remember_undo(before)})
+
+
 async def recipe_duplicate(request: Request):
     k = kitchen()
     try:
@@ -543,11 +624,22 @@ def _cook_payload(k: Kitchen, sid: str, mode: str):
     lines = [view.convert_line(l, mode) for l in s["ingredients"]]
     steps = [{"text": st["text"], "done": st["done"], "timers": view.timers(st["text"])}
              for st in s["steps"]]
+    try:
+        r = k.recipes.get(s["recipe_id"])
+        same = [x for x in r.get("steps", [])] == [st["text"] for st in s["steps"]]
+        pics = [p for p in photos_mod.clean(r.get("photos"), len(r.get("steps") or []))
+                if same or p["step"] is None]
+    except ValueError:
+        pics = []
+    for p in pics:
+        if p["step"] is not None:
+            steps[p["step"]].setdefault("photos", []).append(p)
     return {"id": s["id"], "recipe_id": s["recipe_id"], "recipe_name": s["recipe_name"],
             "status": s["status"], "scale": s["scale"], "ingredients": lines, "steps": steps,
             "servings": round(float(s.get("base_servings", 1)) * float(s["scale"]["factor"]), 2),
             "yield_unit": s.get("yield_unit", "serving"), "log": s.get("log", []),
-            "started_at": s.get("started_at"), "checked": s.get("checked", [])}
+            "started_at": s.get("started_at"), "checked": s.get("checked", []),
+            "cover": next((p for p in pics if p["step"] is None), None)}
 
 
 async def cook_start(request: Request):
@@ -616,7 +708,8 @@ def _book_payload(k: Kitchen, bid: str) -> dict:
             rows.append({"id": rid, "name": r["name"], "status": r.get("status", "draft"),
                          "headnote": bool(r.get("headnote")), "origin": r.get("origin"),
                          "origin_changed": k.books.origin_changed(bid, rid),
-                         "n_ingredients": len(r.get("ingredients", [])), "n_steps": len(r.get("steps", []))})
+                         "n_ingredients": len(r.get("ingredients", [])), "n_steps": len(r.get("steps", [])),
+                         "cover": _cover(r)})
         ch["recipes"] = rows
     return b
 
@@ -791,15 +884,18 @@ async def export_md(request: Request):
     q = request.query_params
     try:
         if q.get("book"):
-            text, name = publish.book_markdown(k.books, q["book"]), f"{q['book']}.md"
+            text, name = publish.book_markdown(k.books, q["book"]), q["book"]
+            used = [r for _, rs in k.books.recipes_in_order(q["book"]) for r in rs]
         else:
             ids = _ids_from_query(k, q) or [r["id"] for r in k.summaries()]
             text = publish.recipes_markdown(k.recipes, ids, title=q.get("title") or "My recipes",
                                             units=q.get("units") or "as-written")
-            name = f"{slugify(q.get('title') or 'recipes')}.md"
+            name = slugify(q.get("title") or "recipes")
+            used = [k.recipes.get(i) for i in ids]
     except ValueError as e:
         return err(str(e), 404)
-    return _download(text, name, "text/markdown; charset=utf-8")
+    data, fname, mime = publish.markdown_bundle(text, used, k.recipes, name)
+    return _download(data, fname, mime)
 
 
 async def print_view(request: Request):
@@ -1095,6 +1191,11 @@ def create_app() -> Starlette:
         Route("/api/recipes/{rid}", recipe_put, methods=["PUT"]),
         Route("/api/recipes/{rid}", recipe_delete, methods=["DELETE"]),
         Route("/api/recipes/{rid}/duplicate", recipe_duplicate, methods=["POST"]),
+        Route("/api/recipes/{rid}/photos", photo_add, methods=["POST"]),
+        Route("/api/recipes/{rid}/photos/{pid}", photo_edit, methods=["PUT", "DELETE"]),
+        Route("/api/books/{bid}/recipes/{rid}/photos", photo_add, methods=["POST"]),
+        Route("/api/books/{bid}/recipes/{rid}/photos/{pid}", photo_edit, methods=["PUT", "DELETE"]),
+        Route("/photos/{name}", photo_file),
         Route("/api/undo/{token}", undo, methods=["POST"]),
         Route("/api/starters", starters, methods=["POST"]),
         Route("/api/examples/remove", examples_remove, methods=["POST"]),

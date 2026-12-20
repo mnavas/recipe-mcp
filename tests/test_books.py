@@ -110,3 +110,9 @@ def test_markdown_and_print_html(stores):
     page = publish.book_print_html(bs, b["id"])
     assert "Bread &amp; &lt;Things&gt;" in page and "Save as PDF" in page
     assert "data:font/woff2" in publish.embed_fonts(page)
+
+
+def test_temperature_written_twice_prints_once():
+    from recipe_mcp.publish import temps
+    assert temps("Heat the oven to 190C/375F.", "c+f") == "Heat the oven to 190 °C (375 °F)."
+    assert temps("Bake at 220 °C (425 °F).", "c+f") == "Bake at 220 °C (425 °F)."

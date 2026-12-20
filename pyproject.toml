@@ -1,12 +1,13 @@
 [project]
 name = "recipe-mcp"
-version = "0.2.0"
+version = "0.3.0"
 description = "Local MCP server and web cookbook for recipe unit conversion, scaling, baker's percentages, ingredient weight/volume density, cookbook writing and export, with Claude and Ollama assistants."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "mcp>=2.0",
     "ollama>=0.3",
+    "pillow>=10",
     "starlette>=0.40",
     "uvicorn>=0.30",
 ]

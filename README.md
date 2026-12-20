@@ -71,6 +71,10 @@ count as yours and stay.
   Changes appear on the page as they happen, and each one has **Undo**.
   Requires `claude` on your PATH and a signed-in account. Everything else works
   without it.
+- **Photos.** Add photos of the dish or of a step, each with a caption or none.
+  The first photo of the dish becomes the cover. Step photos appear in cook mode,
+  and all photos go into the PDF, the Markdown and shared packages. On a phone,
+  take them straight from the camera.
 - **Import.** Paste text or a link and Claude turns it into a recipe you check
   before saving. Or drop in a `.cookbook.zip` from someone else: you see what's
   inside, and for each recipe that clashes you choose skip, replace or keep both.
@@ -94,6 +98,8 @@ recipe-mcp-cli export --book bread-at-altitude --format md -o book.md
 recipe-mcp-cli export --book bread-at-altitude --format html --page a5 -o book.html
 recipe-mcp-cli export --tag bread -o bread.cookbook.zip   # share recipes
 recipe-mcp-cli import-package friends.cookbook.zip --dry-run
+recipe-mcp-cli photos sourdough-loaf --add crumb.jpg --caption "An open crumb"
+recipe-mcp-cli photos sourdough-loaf --add shaped.jpg --step 5   # goes with step 5
 ```
 
 ## How to use it
@@ -225,6 +231,8 @@ npx @modelcontextprotocol/inspector .venv/bin/python -m recipe_mcp
 | `get_book_recipe` / `update_book_recipe` | Read / edit the book's own edition: headnote, status, editor notes |
 | `refresh_book_recipe` | Re-copy the household recipe into the book after it changed |
 | `export_book_markdown` | The manuscript as Markdown, in the house style |
+| `list_recipe_photos` / `add_recipe_photo` | A recipe's photos / add one from a file (the dish, or a step) |
+| `update_recipe_photo` / `remove_recipe_photo` | Caption, step or position / take one off |
 | `export_cookbook_package` / `import_cookbook_package` | Share recipes or a book as a `.cookbook.zip` (import can preview first) |
 
 An ingredient line used by the scaling/recipe tools is `{"name", "amount", "unit"}`.
@@ -273,7 +281,7 @@ Some models **don't** support tools — notably **`gemma3n`**. With one of those
 numbers; use `wtov`/`convert`/`oven` or the math tools).
 
 Use `ask --plain` to force a plain chat with no tools. (Inside a real MCP client
-like Claude Desktop, the client's own model drives all 63 tools — this agentic
+like Claude Desktop, the client's own model drives all 67 tools — this agentic
 `ask` is the equivalent for the local CLI.)
 
 ## Configuration
@@ -335,6 +343,7 @@ recipe_mcp/
   storage.py      recipe store (save/get/search/edit/convert units)
   cooking.py      cook-along sessions (scale + step tracking)
   books.py        cookbooks: chapters, per-book recipe editions, house style
+  photos.py       photo files (upright, resized, by content) and photos in a recipe
   publish.py      house-style formatting, Markdown / print HTML, .cookbook.zip packages
   display.py      recipe views: unit modes, amounts as cooks write them, timers
   config.py       settings (env / config.json / defaults)

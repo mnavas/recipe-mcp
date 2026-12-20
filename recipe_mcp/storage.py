@@ -90,6 +90,9 @@ class RecipeStore:
         if "steps" in patch:
             patch = {**patch, "steps": [str(s) for s in patch["steps"]]}
         recipe.update(patch)
+        if recipe.get("photos"):
+            from . import photos
+            recipe["photos"] = photos.clean(recipe["photos"], len(recipe.get("steps") or []))
         recipe["id"] = recipe_id
         recipe["updated_at"] = _now()
         self._write(recipe)

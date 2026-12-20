@@ -217,6 +217,9 @@ class BookStore:
         if "status" in patch and patch["status"] not in STATUSES:
             raise ValueError(f"status must be one of {', '.join(STATUSES)}")
         r.update(patch)
+        if r.get("photos"):
+            from . import photos
+            r["photos"] = photos.clean(r["photos"], len(r.get("steps") or []))
         r["updated_at"] = _now()
         _write_json(self._recipe_path(book_id, rid), r)
         return r

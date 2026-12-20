@@ -47,13 +47,16 @@ const ICONS = {
   flame: '<path d="M12 21c4 0 7-2.8 7-6.8 0-4.2-3.4-6.6-4.5-10.2-2.6 1.6-3.8 4-3.5 6.5-1.4-.6-2.3-1.8-2.5-3.3C6 9 5 11.4 5 14.2 5 18.2 8 21 12 21z"/>',
   pause: '<path d="M9 5v14M15 5v14"/>',
   bowl: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-1.5 1-2 1-3.5M12 7c0-1.5 1-2 1-3.5M16 7c0-1.5 1-2 1-3.5"/>',
+  camera: '<path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>',
+  star: '<path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/>',
   note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M9 9h6M9 13h4"/>',
 };
 const ic = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
 
 const TILE = ["#C8472D", "#E08A1E", "#4F7A3A", "#7B4B6E", "#2F6F7A", "#7A5236", "#8C8A2E", "#B4533A", "#3E6A9A"];
 function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
-function tile(name, big = false) {
+function tile(name, big = false, cover = null) {
+  if (cover) return `<span class="tile photo${big ? " big" : ""}"><img src="/photos/${esc(cover)}?t=1" alt="" loading="lazy"></span>`;
   const c = TILE[hash(name) % TILE.length];
   const letter = (String(name).trim().match(/\p{L}|\d/u) || ["?"])[0].toUpperCase();
   return `<span class="tile${big ? " big" : ""}" style="background:linear-gradient(140deg,color-mix(in srgb,${c} 70%,#FFE9C9),${c})">${esc(letter)}</span>`;
@@ -161,6 +164,7 @@ const recipeApi = (id, book = S.route.book) => (book ? `/api/books/${encodeURICo
 async function route() {
   const prev = S.route;
   S.route = parseHash();
+  closePhoto();
   const r = S.route;
   closePopover();
   if (S.edit && S.edit.id && S.edit.dirty && !(r.name === "edit" && r.id === S.edit.id && r.book === S.edit.book)) await saveEdit.flush();
@@ -261,7 +265,7 @@ function renderList() {
   const cur = S.route.id;
   $("#rlist").innerHTML = list.length ? list.map((r, i) => `
       <a class="rrow ${r.id === cur ? "on" : ""}" href="${recipeHash(r.id)}" style="--i:${Math.min(i, 20)}">
-        ${tile(r.name)}
+        ${tile(r.name, false, r.cover)}
         <div style="min-width:0"><div class="rname">${esc(r.name)}</div>
         <div class="rmeta">${esc(makes(r.servings, r.yield_unit))}${r.tags.length ? " · " + esc(r.tags.slice(0, 2).join(", ")) : ""}</div></div>
         ${cooking.has(r.id) ? '<span class="cooking-dot" title="Cooking now"></span>' : ""}
@@ -296,7 +300,7 @@ function renderHome() {
   const cooking = d.cooking || [];
   const card = (r, i) => `
     <a class="rcard" href="${recipeHash(r.id)}" style="--i:${i}">
-      ${tile(r.name, true)}
+      ${tile(r.name, true, r.cover)}
       <div><h3>${esc(r.name)}</h3><div class="rmeta">${esc(makes(r.servings, r.yield_unit))} · ${r.n_ingredients} ingredients · ${r.n_steps} steps</div></div>
       <div class="tags">${r.tags.slice(0, 3).map((t) => `<span class="minitag">${esc(t)}</span>`).join("")}</div>
     </a>`;
@@ -337,6 +341,126 @@ async function loadRecipe({ keepScroll = false } = {}) {
   }
   renderRecipe();
   if (keepScroll) $("#main").scrollTop = top;
+}
+
+/* =============================================================== photos */
+const photoSrc = (p, thumb = false) => `/photos/${p.id}.${p.ext || "jpg"}${thumb ? "?t=1" : ""}`;
+
+function heroHTML(r) {
+  const ps = r.photos || [];
+  const i = ps.findIndex((p) => p.step === null || p.step === undefined);
+  if (i < 0) return "";
+  const p = ps[i];
+  return `<figure class="r-hero" data-ph="${i}" style="--ar:${p.w && p.h ? p.w / p.h : 1.5}"><img src="${photoSrc(p)}" alt="${esc(p.caption || r.name)}">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ""}</figure>`;
+}
+
+function stepPhotosHTML(r, si) {
+  const ps = (r.photos || []).map((p, i) => [p, i]).filter(([p]) => p.step === si);
+  if (!ps.length) return "";
+  return `<div class="step-photos">${ps.map(([p, i]) => `<figure data-ph="${i}"><img src="${photoSrc(p, true)}" alt="${esc(p.caption)}" loading="lazy">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ""}</figure>`).join("")}</div>`;
+}
+
+function galleryHTML(r) {
+  const ps = r.photos || [];
+  return `<section class="gallery-sec"><h2 class="r-col-h">Photos ${ps.length ? `<span class="hint">click one for its caption, or to move it to a step</span>` : ""}</h2>
+    <div class="gallery">${ps.map((p, i) => `<figure data-ph="${i}"><img src="${photoSrc(p, true)}" alt="${esc(p.caption)}" loading="lazy">
+      <span class="where">${p.step === null || p.step === undefined ? "The dish" : `Step ${p.step + 1}`}</span>${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ""}</figure>`).join("")}
+      <button class="ph-add" id="phAdd">${ic("camera")}<b>${ps.length ? "Add photos" : "Add a photo of the dish"}</b><span>or drop images on the page</span></button></div></section>`;
+}
+
+function pickPhotos(step) {
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = "image/*"; inp.multiple = step === null;
+  inp.onchange = () => uploadPhotos([...inp.files], step);
+  inp.click();
+}
+
+function invalidateEdit(id) { if (S.edit && S.edit.id === id && !S.edit.dirty) S.edit = null; }
+
+async function uploadPhotos(files, step = null) {
+  files = files.filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|tiff?)$/i.test(f.name));
+  if (!files.length) return toast("Choose image files (JPEG, PNG or WebP)", { bad: true });
+  const { id, book } = S.route;
+  let first = null, n = 0;
+  const busy = toast(files.length > 1 ? `Adding ${files.length} photos…` : "Adding the photo…", { ms: 120000 });
+  for (const f of files) {
+    try {
+      const q = step === null ? "" : `?step=${step}`;
+      const res = await fetch(`${recipeApi(id, book)}/photos${q}`, { method: "POST", body: f, headers: { "Content-Type": f.type || "application/octet-stream" } });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || "Couldn't add it");
+      first = first || j.undo; n++;
+    } catch (e) { toast(`${f.name}: ${e.message}`, { bad: true, ms: 9000 }); }
+  }
+  busy();
+  invalidateEdit(id);
+  if (S.route.name === "recipe" && S.route.id === id) await loadRecipe({ keepScroll: true });
+  refresh();
+  if (n) toast(n > 1 ? `Added ${n} photos` : step === null ? "Photo added" : `Photo added to step ${step + 1}`,
+    { action: "Undo", ms: 9000, onAction: () => undoToken(first, () => loadRecipe({ keepScroll: true })) });
+}
+
+function closePhoto() { const el = $("#lightbox"); if (el) { el.remove(); document.body.classList.remove("lb-open"); } }
+
+function openPhoto(i) {
+  const r = S.view && S.view.recipe;
+  const ps = (r && r.photos) || [];
+  const p = ps[i];
+  if (!p) return closePhoto();
+  closePhoto();
+  const isDish = p.step === null || p.step === undefined;
+  const cover = ps.findIndex((x) => x.step === null || x.step === undefined);
+  const el = document.createElement("div");
+  el.className = "lightbox"; el.id = "lightbox";
+  el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Photo");
+  el.innerHTML = `
+    <figure class="lb-img"><img src="${photoSrc(p)}" alt="${esc(p.caption)}"></figure>
+    ${ps.length > 1 ? `<button class="lb-nav prev" aria-label="Previous photo">${ic("left")}</button><button class="lb-nav next" aria-label="Next photo">${ic("right")}</button>` : ""}
+    <aside class="lb-side">
+      <div class="lb-top"><span class="lb-count">Photo ${i + 1} of ${ps.length}</span><button class="iconbtn lb-x" aria-label="Close">${ic("x")}</button></div>
+      <label class="field"><span>Caption · optional</span><textarea class="in" id="lbCap" rows="3" placeholder="What it shows, or a tip for this moment…">${esc(p.caption)}</textarea></label>
+      <label class="field"><span>Goes with</span><select class="in" id="lbStep"><option value="">The dish</option>${r.steps.map((t, si) => `<option value="${si}" ${p.step === si ? "selected" : ""}>Step ${si + 1} · ${esc(t.length > 44 ? t.slice(0, 44) + "…" : t)}</option>`).join("")}</select></label>
+      <div class="lb-acts">${isDish ? (i === cover ? `<span class="lb-note">${ic("star", "s")} Cover photo</span>` : `<button class="btn small" id="lbCover">${ic("star", "s")} Make it the cover</button>`) : ""}
+        <span class="grow"></span><button class="btn small danger" id="lbDel">${ic("trash", "s")} Remove</button></div>
+      <p class="lb-meta">${p.w}×${p.h} px${S.route.book ? " · in this book's edition" : ""}</p>
+    </aside>`;
+  document.body.append(el);
+  document.body.classList.add("lb-open");
+  const send = async (body, msg) => {
+    try {
+      const res = await api(`${recipeApi(S.route.id, S.route.book)}/photos/${p.id}`, { method: body ? "PUT" : "DELETE", body });
+      S.view.recipe.photos = res.photos; S.view.recipe.updated_at = res.updated_at;
+      invalidateEdit(S.route.id);
+      const top = $("#main").scrollTop; renderRecipe(); $("#main").scrollTop = top;
+      refresh();
+      if (msg) toast(msg, { action: "Undo", onAction: () => undoToken(res.undo, () => loadRecipe({ keepScroll: true })) });
+      return res;
+    } catch (e) { fail(e); }
+  };
+  const cap = $("#lbCap", el);
+  let lastCap = p.caption;
+  const saveCap = async () => { if (cap.value.trim() === lastCap) return; lastCap = cap.value.trim(); p.caption = lastCap; await send({ caption: lastCap }); };
+  cap.onblur = saveCap;
+  cap.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); cap.blur(); } };
+  $("#lbStep", el).onchange = async (e) => {
+    const v = e.target.value === "" ? null : Number(e.target.value);
+    const res = await send({ step: v, caption: cap.value.trim() });
+    if (res) openPhoto(res.photos.findIndex((x) => x.id === p.id));
+  };
+  const cv = $("#lbCover", el);
+  if (cv) cv.onclick = async () => { const res = await send({ position: cover, caption: cap.value.trim() }, "This is now the cover photo"); if (res) openPhoto(cover); };
+  $("#lbDel", el).onclick = async () => { closePhoto(); await send(null, "Photo removed"); };
+  const go = async (d) => { await saveCap(); openPhoto((i + d + ps.length) % ps.length); };
+  if (ps.length > 1) { $(".prev", el).onclick = () => go(-1); $(".next", el).onclick = () => go(1); }
+  $(".lb-x", el).onclick = async () => { await saveCap(); closePhoto(); };
+  el.onclick = async (e) => { if (e.target === el || e.target.classList.contains("lb-img")) { await saveCap(); closePhoto(); } };
+  el.onkeydown = async (e) => {
+    const typing = e.target.matches("textarea, select, input");
+    if (e.key === "Escape") { e.stopPropagation(); await saveCap(); closePhoto(); }
+    else if (!typing && e.key === "ArrowLeft" && ps.length > 1) { e.stopPropagation(); go(-1); }
+    else if (!typing && e.key === "ArrowRight" && ps.length > 1) { e.stopPropagation(); go(1); }
+  };
+  el.tabIndex = -1; el.focus();
 }
 
 function gotKey() { return `cb-got:${S.route.book ? S.route.book + "/" : ""}${S.route.id}`; }
@@ -384,6 +508,7 @@ function renderRecipe() {
     </div>
     ${bk && bk.origin && bk.origin.changed ? `<div class="banner">${ic("spark", "s")}<span class="grow">Your family recipe “${esc(bk.origin.name)}” changed after you added it to this book.</span>
       <a class="btn small" href="${recipeHash(bk.origin.id)}">Open it</a><button class="btn small primary" id="refreshOrigin">Update this edition from it</button></div>` : ""}
+    ${heroHTML(r)}
     <h1 class="r-title">${esc(r.name)}</h1>
     ${bk && r.headnote ? `<p class="headnote">${esc(r.headnote)}</p>` : ""}
     <div class="r-meta">
@@ -418,12 +543,13 @@ function renderRecipe() {
       </section>
       <section>
         <h2 class="r-col-h">Method</h2>
-        ${r.steps.length ? `<ol class="steps">${(printed ? bk.styled.steps.map((t) => ({ text: t, timers: [] })) : v.steps).map((s, i) => `<li class="step" style="--i:${i}"><span class="num">${i + 1}</span><div class="txt">${stepHTML(s)}</div></li>`).join("")}</ol>`
+        ${r.steps.length ? `<ol class="steps">${(printed ? bk.styled.steps.map((t) => ({ text: t, timers: [] })) : v.steps).map((s, i) => `<li class="step" style="--i:${i}"><span class="num">${i + 1}</span><div class="txt">${stepHTML(s)}${stepPhotosHTML(r, i)}</div><button class="step-cam" data-step="${i}" title="Add a photo of step ${i + 1}" aria-label="Add a photo of step ${i + 1}">${ic("camera", "s")}</button></li>`).join("")}</ol>`
           : `<p style="color:var(--muted)">No steps yet. <a href="${hereEditHash(r.id)}">Add them</a> or ask Claude to write them.</p>`}
         ${scaled && v.caveats.length ? `<div class="note-card scale"><h4>${ic("scale", "s")} Scaling ×${num(f)} — worth knowing</h4><ul>${v.caveats.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}
         ${v.altitude ? altitudeCard(v.altitude) : ""}
         ${r.notes ? `<h2 class="r-col-h" style="margin-top:26px">Notes</h2><p class="notes">${esc(printed ? bk.styled.notes : r.notes)}</p>` : ""}
         ${bk && r.editor_notes ? `<div class="note-card editor"><h4>${ic("note", "s")} Editor's notes <span style="font-weight:500;color:var(--muted)">· private, never printed</span></h4><div style="white-space:pre-wrap;font-size:14px">${esc(r.editor_notes)}</div></div>` : ""}
+        ${galleryHTML(r)}
         <div class="r-foot">
           <span>Updated ${esc(ago(r.updated_at))}</span>
           ${bk && bk.origin && bk.origin.name ? `<span>From your family recipe <a href="${recipeHash(bk.origin.id)}">${esc(bk.origin.name)}</a></span>` : ""}
@@ -438,6 +564,9 @@ function renderRecipe() {
   if ($("#cookBtn")) $("#cookBtn").onclick = startCooking;
   $("#askBtn").onclick = () => toggleChat(true);
   $("#moreBtn").onclick = (e) => recipeMenu(e.currentTarget);
+  $$("#main [data-ph]").forEach((el) => (el.onclick = () => openPhoto(Number(el.dataset.ph))));
+  $("#phAdd").onclick = () => pickPhotos(null);
+  $$("#main .step-cam").forEach((b) => (b.onclick = () => pickPhotos(Number(b.dataset.step))));
   const setScale = (q) => nav(hereHash(r.id, q), { replace: true });
   if (bk) {
     $$("#status button").forEach((b) => (b.onclick = () => setBookStatus(bk.id, r.id, b.dataset.s)));
@@ -567,12 +696,15 @@ async function undoToken(token, then) {
 /* =============================================================== editor */
 const UNITS = ["g", "kg", "ml", "l", "cup", "tbsp", "tsp", "oz", "lb", "count", "clove", "slice", "leaf", "pinch", "to taste", "can"];
 
-function blankRecipe() { return { name: "", servings: 4, yield_unit: "serving", tags: [], ingredients: [{ amount: "", unit: "g", name: "" }], steps: [""], notes: "", source: "" }; }
+function blankRecipe() { return { name: "", servings: 4, yield_unit: "serving", tags: [], ingredients: [{ amount: "", unit: "g", name: "" }], steps: [{ t: "", o: null }], notes: "", source: "", photos: [] }; }
 function editable(r) {
   return {
     name: r.name || "", servings: r.servings ?? 1, yield_unit: r.yield_unit || "serving", tags: [...(r.tags || [])],
     ingredients: (r.ingredients || []).map((i) => ({ amount: i.amount === 0 && /taste/.test(i.unit || "") ? "" : num(i.amount), unit: i.unit || "", name: i.name })),
-    steps: [...(r.steps || [])], notes: r.notes || "", source: r.source || "",
+    // each step remembers its saved position (o), so photos stay with their step when steps move
+    steps: (r.steps || []).map((x, i) => (typeof x === "string" ? { t: x, o: r.id ? i : null } : { t: x.t, o: x.o ?? null })),
+    photos: (r.photos || []).map((p) => ({ ...p })),
+    notes: r.notes || "", source: r.source || "",
     headnote: r.headnote || "", editor_notes: r.editor_notes || "", status: r.status || "draft",
   };
 }
@@ -661,7 +793,7 @@ function renderEditor() {
   tagIn.onchange = () => { if (tagIn.value.trim()) addTag(); };
   $$("#eTags .chip button").forEach((b) => (b.onclick = () => { d.tags.splice(Number(b.dataset.i), 1); changed(); renderEditor(); }));
   $("#addIng").onclick = () => { d.ingredients.push({ amount: "", unit: "g", name: "" }); changed(); renderIngRows(); focusRow("#eIngs", d.ingredients.length - 1, ".amount"); };
-  $("#addStep").onclick = () => { d.steps.push(""); changed(); renderStepRows(); focusRow("#eSteps", d.steps.length - 1, "textarea"); };
+  $("#addStep").onclick = () => { d.steps.push({ t: "", o: null }); changed(); renderStepRows(); focusRow("#eSteps", d.steps.length - 1, "textarea"); };
   if ($("#doneBtn")) $("#doneBtn").onclick = async () => { await saveEdit.flush(); if (S.edit.status !== "error") nav(hereHash(e.id)); };
   if ($("#saveNew")) $("#saveNew").onclick = saveNew;
   if ($("#eDelete")) $("#eDelete").onclick = async () => { saveEdit.cancel(); const id = e.id; const name = d.name; S.edit = null; await deleteRecipe({ id, name }); };
@@ -745,24 +877,29 @@ function renderStepRows() {
     <div class="erow step-row" data-i="${i}">
       <span class="grip" title="Drag to reorder">${ic("grip", "s")}</span>
       <span class="n">${i + 1}</span>
-      <textarea class="in" rows="1" placeholder="What to do…" aria-label="Step ${i + 1}">${esc(s)}</textarea>
+      <textarea class="in" rows="1" placeholder="What to do…" aria-label="Step ${i + 1}">${esc(s.t)}</textarea>
+      ${stepPhotoThumbs(d, s)}
       <button class="iconbtn x" title="Remove">${ic("x", "s")}</button>
     </div>`).join("");
   $$(".erow", box).forEach((row) => {
     const i = Number(row.dataset.i);
     const t = $("textarea", row);
     autosize(t);
-    t.oninput = (e) => { d.steps[i] = e.target.value; changed(); };
-    t.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); d.steps.splice(i + 1, 0, ""); changed(); renderStepRows(); focusRow("#eSteps", i + 1, "textarea"); } };
+    t.oninput = (e) => { d.steps[i].t = e.target.value; changed(); };
+    t.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); d.steps.splice(i + 1, 0, { t: "", o: null }); changed(); renderStepRows(); focusRow("#eSteps", i + 1, "textarea"); } };
     t.onpaste = (e) => {
       const text = e.clipboardData.getData("text");
       if (!text.includes("\n")) return;
       e.preventDefault();
       const rows = text.split(/\r?\n+/).map((x) => x.replace(/^\s*(\d+[.)]|step\s*\d+[:.]?|[-•*])\s*/i, "").trim()).filter(Boolean);
-      d.steps.splice(i, d.steps[i] ? 0 : 1, ...rows);
+      d.steps.splice(i, d.steps[i].t ? 0 : 1, ...rows.map((t) => ({ t, o: null })));
       changed(); renderStepRows();
     };
-    $(".x", row).onclick = () => { d.steps.splice(i, 1); if (!d.steps.length) d.steps.push(""); changed(); renderStepRows(); };
+    $(".x", row).onclick = () => {
+      const had = d.photos.some((p) => p.step !== null && p.step === d.steps[i].o);
+      d.steps.splice(i, 1); if (!d.steps.length) d.steps.push({ t: "", o: null }); changed(); renderStepRows();
+      if (had) toast("That step's photos now go with the dish");
+    };
     dragRow(row, box, d.steps, renderStepRows);
   });
 }
@@ -787,7 +924,20 @@ function dragRow(row, box, arr, rerender) {
 
 function payload() {
   const d = S.edit.data;
-  return { ...d, servings: d.servings, ingredients: d.ingredients.map((g) => ({ ...g, amount: g.amount === "" ? "" : (parseAmount(g.amount) ?? g.amount) })) };
+  const steps = d.steps.filter((x) => x.t.trim());
+  // photos follow their step to its new place; a deleted step's photos go with the dish
+  const photos = d.photos.map((p) => {
+    if (p.step === null || p.step === undefined) return { ...p, step: null };
+    const at = steps.findIndex((x) => x.o === p.step);
+    return { ...p, step: at < 0 ? null : at };
+  });
+  return { ...d, steps: steps.map((x) => x.t), photos, _sent: steps,
+    servings: d.servings, ingredients: d.ingredients.map((g) => ({ ...g, amount: g.amount === "" ? "" : (parseAmount(g.amount) ?? g.amount) })) };
+}
+
+function stepPhotoThumbs(d, s) {
+  const ph = s.o === null ? [] : d.photos.filter((p) => p.step === s.o);
+  return `<span class="step-thumbs" ${ph.length ? `title="${ph.length} photo${ph.length === 1 ? "" : "s"} with this step — they move with it"` : ""}>${ph.slice(0, 2).map((p) => `<img src="${photoSrc(p, true)}" alt="">`).join("")}</span>`;
 }
 
 function changed() {
@@ -803,9 +953,14 @@ const saveEdit = debounce(async () => {
   e.status = "saving"; updateSaveState();
   e.dirty = false;
   try {
-    const r = await api(recipeApi(e.id, e.book), { method: "PUT", body: { ...payload(), base_updated_at: e.base } });
+    const { _sent, ...body } = payload();
+    const r = await api(recipeApi(e.id, e.book), { method: "PUT", body: { ...body, base_updated_at: e.base } });
     if (S.edit !== e) return;
     e.base = r.updated_at;
+    // the server now numbers steps as sent: remember that, so the next save maps photos right
+    e.data.steps.forEach((x) => { if (!_sent.includes(x)) x.o = null; });
+    _sent.forEach((x, i) => (x.o = i));
+    e.data.photos = r.photos || body.photos;
     e.status = e.dirty ? "dirty" : "saved";
     $("#conflict") && ($("#conflict").innerHTML = "");
   } catch (err) {
@@ -829,7 +984,8 @@ async function saveNew() {
   const e = S.edit;
   if (!e.data.name.trim()) { toast("Give the recipe a name first", { bad: true }); $("#eName").focus(); return; }
   try {
-    const r = await api("/api/recipes", { body: payload() });
+    const { _sent, ...body } = payload();
+    const r = await api("/api/recipes", { body });
     S.edit = null;
     await refresh();
     nav(recipeHash(r.id), { replace: true });
@@ -906,7 +1062,7 @@ function renderCook() {
           <textarea class="in" id="cNote" rows="3" style="width:min(520px,100%);font-size:16px" placeholder="Needed 5 more minutes; less salt next time…"></textarea>
           <label class="toggle on" id="cToRecipe" style="margin:12px 0" role="switch" aria-checked="true" tabindex="0"><i></i>Add the note to the recipe</label>
         </section>`
-      : `<section class="cook-step" aria-live="polite"><div class="k">Step ${idx + 1}</div><div class="big">${stepHTML(c.steps[idx])}</div></section>`}
+      : `<section class="cook-step" aria-live="polite"><div class="k">Step ${idx + 1}</div><div class="big">${stepHTML(c.steps[idx])}</div>${(c.steps[idx].photos || []).length ? `<div class="cook-photos">${c.steps[idx].photos.map((p) => `<figure><img src="${photoSrc(p)}" alt="${esc(p.caption)}">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ""}</figure>`).join("")}</div>` : ""}</section>`}
       <aside class="cook-next"><h3>All steps</h3>${c.steps.map((s, i) => `<div class="nstep ${s.done ? "done" : ""} ${i === idx ? "cur" : ""}" data-i="${i}"><span class="n">${i + 1}</span><span>${esc(s.text)}</span></div>`).join("")}</aside>
     </div>
     <div class="cook-bottom">
@@ -1344,7 +1500,7 @@ function renderBook() {
           <button class="iconbtn ch-del" title="Delete chapter">${ic("trash", "s")}</button></div>
         <div class="ch-rows">${ch.recipes.map((r, ri) => `
           <div class="brow" draggable="true" data-ci="${ci}" data-ri="${ri}" data-id="${esc(r.id)}">
-            <span class="grip">${ic("grip", "s")}</span>${tile(r.name)}
+            <span class="grip">${ic("grip", "s")}</span>${tile(r.name, false, r.cover)}
             <a class="grow" href="${bookRecipeHash(b.id, r.id)}"><div class="rname">${esc(r.name)}</div>
               <div class="rmeta">${r.headnote ? "" : '<span class="warn">no headnote</span> · '}${r.n_ingredients} ingredients · ${r.n_steps} steps${r.origin_changed ? ' · <span class="warn">family recipe changed</span>' : ""}</div></a>
             <button class="pill st-${r.status}" data-id="${esc(r.id)}" title="Click to change">${STATUS_LABEL[r.status] || r.status}</button>
@@ -1458,7 +1614,7 @@ function openAddRecipesToBook(ci) {
   const all = S.data.recipes.filter((r) => !inBook.has(r.id));
   const chosen = new Set();
   const list = (q = "") => all.filter((r) => !q || r.search.includes(q.toLowerCase())).map((r) => `
-    <label class="pickrow">${tile(r.name)}<div class="grow"><div class="rname">${esc(r.name)}</div><div class="rmeta">${esc(r.tags.join(", "))}</div></div>
+    <label class="pickrow">${tile(r.name, false, r.cover)}<div class="grow"><div class="rname">${esc(r.name)}</div><div class="rmeta">${esc(r.tags.join(", "))}</div></div>
     <input type="checkbox" data-id="${esc(r.id)}" ${chosen.has(r.id) ? "checked" : ""}></label>`).join("") || `<p class="hint">${all.length ? "Nothing matches." : "Every recipe is already in this book."}</p>`;
   openDialog(`<div class="dlg-h"><h2>Add recipes</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
     <div class="dlg-b"><div class="fields"><label class="field" style="flex:1"><span>To the chapter</span><select class="in" id="arCh">${b.chapters.map((c, i) => `<option value="${i}" ${i === ci ? "selected" : ""}>${esc(c.title)}</option>`).join("")}</select></label></div>
@@ -1722,8 +1878,16 @@ window.addEventListener("drop", (e) => {
   const f = e.dataTransfer?.files?.[0];
   if (!f || dlg.open) return;
   e.preventDefault();
-  if (/\.(zip|json)$/i.test(f.name)) openImport("file", f);
-  else toast("Drop a .cookbook.zip or a recipe .json file", { bad: true });
+  const images = [...e.dataTransfer.files].filter((x) => /^image\//.test(x.type));
+  if (images.length && S.route.name === "recipe") uploadPhotos(images, null);
+  else if (/\.(zip|json)$/i.test(f.name)) openImport("file", f);
+  else toast(S.route.name === "recipe" ? "Drop photos, a .cookbook.zip or a recipe .json file" : "Drop a .cookbook.zip or a recipe .json file (open a recipe to drop photos on it)", { bad: true });
+});
+
+document.addEventListener("paste", (e) => {
+  if (S.route.name !== "recipe" || e.target.matches("input, textarea, [contenteditable]") || $("#lightbox")) return;
+  const images = [...(e.clipboardData?.files || [])].filter((x) => /^image\//.test(x.type));
+  if (images.length) { e.preventDefault(); uploadPhotos(images, null); }
 });
 
 function openKeys() {

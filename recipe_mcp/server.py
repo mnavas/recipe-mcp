@@ -11,7 +11,7 @@ from mcp.server.mcpserver import MCPServer
 
 from pathlib import Path
 
-from . import (altitude, assistant, books, conditions, config, cooking, ingredients,
+from . import (altitude, assistant, books, conditions, photos, config, cooking, ingredients,
                items, pans, publish, salt, scaling, storage, temperature, units, yeast)
 
 mcp = MCPServer("recipe-mcp")
@@ -33,6 +33,7 @@ if _CFG.item_weights_override:
 _RECIPES = storage.RecipeStore(_CFG.resolved_data_dir())
 _COOKING = cooking.CookingStore(_CFG.resolved_data_dir(), _RECIPES)
 _BOOKS = books.BookStore(_CFG.resolved_data_dir(), _RECIPES)
+_PHOTOS = photos.PhotoStore(_CFG.resolved_data_dir())
 
 # Module alias so the `altitude` tool parameter doesn't shadow the module.
 _ALT = altitude
@@ -624,8 +625,8 @@ def export_book_markdown(book_id: str, path: str | None = None) -> dict:
     """The book as Markdown in its house style. Writes it to `path` if given."""
     md = publish.book_markdown(_BOOKS, book_id)
     if path:
-        Path(path).expanduser().write_text(md, encoding="utf-8")
-        return {"written": str(Path(path).expanduser()), "characters": len(md)}
+        used = [r for _, rs in _BOOKS.recipes_in_order(book_id) for r in rs]
+        return publish.write_markdown(md, used, _RECIPES, Path(path).expanduser())
     return {"markdown": md}
 
 
@@ -655,6 +656,65 @@ def import_cookbook_package(path: str, on_conflict: str = "copy", preview_only: 
     if on_conflict not in ("skip", "replace", "copy"):
         raise ValueError("on_conflict must be skip, replace or copy")
     return publish.import_package(_RECIPES, _BOOKS, data, on_conflict=on_conflict)
+
+
+# -- photos -----------------------------------------------------------------------
+
+def _photo_target(recipe_id: str, book_id: str | None):
+    if book_id:
+        return _BOOKS.get_recipe(book_id, recipe_id), lambda r: _BOOKS.update_recipe(book_id, recipe_id, {"photos": r["photos"]})
+    return _RECIPES.get(recipe_id), lambda r: _RECIPES.update(recipe_id, {"photos": r["photos"]})
+
+
+def _step_arg(step: int | None):
+    """1-based step from the caller → stored 0-based; 0 or None means the dish."""
+    return None if not step else int(step) - 1
+
+
+@mcp.tool()
+def list_recipe_photos(recipe_id: str, book_id: str | None = None) -> dict:
+    """The photos of a recipe (or of a book's edition): what each shows and its caption."""
+    r, _ = _photo_target(recipe_id, book_id)
+    return {"recipe": r["name"], "photos": photos.describe(r)}
+
+
+@mcp.tool()
+def add_recipe_photo(recipe_id: str, image_path: str, caption: str = "", step: int | None = None,
+                     book_id: str | None = None) -> dict:
+    """Add a photo from a file on this computer to a recipe.
+
+    step: the step it shows, counting from 1; leave out (or 0) for a photo of the dish.
+    caption: optional text shown with it. book_id: add to the book's edition instead.
+    """
+    r, save = _photo_target(recipe_id, book_id)
+    entry = _PHOTOS.add_file(image_path)
+    new = photos.attach(r, entry, caption=caption, step=_step_arg(step))
+    save(r)
+    return {"added": new, "photos": photos.describe(r)}
+
+
+@mcp.tool()
+def update_recipe_photo(recipe_id: str, photo_id: str, caption: str | None = None,
+                        step: int | None = None, position: int | None = None,
+                        book_id: str | None = None) -> dict:
+    """Change a photo's caption, the step it goes with (counting from 1; 0 = the dish),
+    or its position among the photos (counting from 1)."""
+    r, save = _photo_target(recipe_id, book_id)
+    ph = photos.edit(r, photo_id, caption=caption,
+                     step="keep" if step is None else _step_arg(step),
+                     position=None if position is None else int(position) - 1)
+    save(r)
+    return {"photo": ph, "photos": photos.describe(r)}
+
+
+@mcp.tool()
+def remove_recipe_photo(recipe_id: str, photo_id: str, book_id: str | None = None) -> dict:
+    """Take a photo off a recipe (the image file stays, so this can be undone)."""
+    r, save = _photo_target(recipe_id, book_id)
+    if not photos.detach(r, photo_id):
+        raise ValueError(f"No photo {photo_id!r} in this recipe")
+    save(r)
+    return {"removed": photo_id, "photos": photos.describe(r)}
 
 
 def main() -> None:
