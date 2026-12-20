@@ -148,6 +148,80 @@ def _ask(args) -> int:
     return 0
 
 
+def _books_store():
+    from . import books
+    return books.BookStore(_data_dir(), _store())
+
+
+def _data_dir():
+    from . import config
+    return config.load_config().resolved_data_dir()
+
+
+def _books(args) -> int:
+    bs = _books_store()
+    rows = bs.list()
+    if not rows:
+        print("No books yet. Start one in the Cookbook app or with the create_book MCP tool.")
+    for b in rows:
+        st = b["status"]
+        print(f"{b['id']:28} {b['title']}  ({b['n_recipes']} recipes: {st['ready']} ready, "
+              f"{st['edited']} edited, {st['draft']} draft)")
+    return 0
+
+
+def _export(args) -> int:
+    from pathlib import Path
+    from . import publish
+    store, bs = _store(), _books_store()
+    ids = None
+    if args.tag:
+        ids = [r["id"] for r in store.list() if args.tag.lower() in [t.lower() for t in r["tags"]]]
+    elif args.recipes:
+        ids = args.recipes
+    fmt = args.format
+    out = Path(args.output).expanduser() if args.output else None
+    if fmt == "package":
+        data, name = publish.export_package(store, bs, recipe_ids=ids, book_id=args.book, title=args.title or "")
+        out = (out / name if out and out.is_dir() else out) or Path(name)
+        out.write_bytes(data)
+    elif fmt == "md":
+        text = (publish.book_markdown(bs, args.book) if args.book else
+                publish.recipes_markdown(store, ids or [r["id"] for r in store.list()],
+                                         title=args.title or "My recipes", units=args.units))
+        out = out or Path(f"{args.book or 'recipes'}.md")
+        out.write_text(text, encoding="utf-8")
+    else:  # html (print it to PDF from a browser)
+        if args.book:
+            text = publish.book_print_html(bs, args.book, page=args.page)
+        else:
+            recs = [store.get(i) for i in (ids or [r["id"] for r in store.list()])]
+            text = publish.print_html(args.title or "My recipes", [({"title": ""}, recs)],
+                                      style={"units": args.units}, page=args.page)
+        out = out or Path(f"{args.book or 'recipes'}.html")
+        out.write_text(publish.embed_fonts(text), encoding="utf-8")
+    print(f"wrote {out}")
+    return 0
+
+
+def _import_package(args) -> int:
+    from pathlib import Path
+    from . import publish
+    store, bs = _store(), _books_store()
+    data = Path(args.file).expanduser().read_bytes()
+    pv = publish.preview_package(store, bs, data)
+    clash = [r["name"] for r in pv["recipes"] if r["exists"]]
+    print(f"{pv['title']}: {len(pv['recipes'])} recipe(s)" + (f", book “{pv['book']['title']}”" if pv["book"] else ""))
+    if clash:
+        print(f"  already in your cookbook: {', '.join(clash)} -> {args.on_conflict}")
+    if args.dry_run:
+        return 0
+    res = publish.import_package(store, bs, data, on_conflict=args.on_conflict)
+    print(f"added {len(res['added'])}, replaced {len(res['replaced'])}, skipped {len(res['skipped'])}"
+          + (f", book '{res['book']}'" if res["book"] else ""))
+    return 0
+
+
 def _fmt_args(args: dict) -> str:
     return ", ".join(f"{k}={v!r}" for k, v in args.items())
 
@@ -197,6 +271,30 @@ def build_parser() -> argparse.ArgumentParser:
     im = sub.add_parser("import", help="import recipe(s) from JSON file(s)")
     im.add_argument("files", nargs="+")
     im.set_defaults(func=_import)
+
+    sub.add_parser("books", help="list the cookbooks you're writing").set_defaults(func=_books)
+
+    ex = sub.add_parser("export", help="export recipes or a book: package, Markdown or print HTML")
+    ex.add_argument("--book", help="a book id (see `books`)")
+    ex.add_argument("--tag", help="only recipes with this tag")
+    ex.add_argument("--recipes", nargs="+", help="these recipe ids")
+    ex.add_argument("--format", choices=["package", "md", "html"], default="package")
+    ex.add_argument("--units", default="as-written",
+                    help="for recipes (books use their house style): as-written, metric, us, metric+us, us+metric")
+    ex.add_argument("--page", default="A5", help="html page size: A5, A4, letter, 6x9")
+    ex.add_argument("--title", help="title for a recipe export")
+    ex.add_argument("-o", "--output", help="file or folder to write")
+    ex.set_defaults(func=_export)
+
+    ip = sub.add_parser("import-package", help="import a .cookbook.zip (or recipe .json)")
+    ip.add_argument("file")
+    ip.add_argument("--on-conflict", choices=["copy", "skip", "replace"], default="copy",
+                    help="recipes you already have: keep both (copy), skip, or replace")
+    ip.add_argument("--dry-run", action="store_true", help="only show what would happen")
+    ip.set_defaults(func=_import_package)
+
+    sub.add_parser("cookbook", help="open the Cookbook app (python -m recipe_mcp.web for options)") \
+        .set_defaults(func=lambda a: __import__("recipe_mcp.web.__main__", fromlist=["main"]).main(["open"]))
 
     a = sub.add_parser("ask", help="ask the local assistant (it can call the tools)")
     a.add_argument("question", nargs="+")

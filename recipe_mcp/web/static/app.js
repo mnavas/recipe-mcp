@@ -1,0 +1,1805 @@
+// Cookbook — your recipes, with Claude beside them.
+// Plain ES module, no build step. Recipes come from the same files the
+// recipe-mcp tools use, so changes by Claude show up here live.
+
+/* ================================================================ basics */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
+const wide = () => matchMedia("(min-width: 1081px)").matches;
+const phone = () => matchMedia("(max-width: 820px)").matches;
+const store = {
+  get: (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full */ } },
+};
+
+const ICONS = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  import: '<path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  phone: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/>',
+  book: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v13"/>',
+  edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>',
+  play: '<path d="M7 4.5v15l12.5-7.5z"/>',
+  more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  left: '<path d="m15 5-7 7 7 7"/>',
+  right: '<path d="m9 5 7 7-7 7"/>',
+  timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M10 2.5h4"/>',
+  spark: '<path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7z"/><path d="M19 15.5c.25 1.6 1 2.35 2.5 2.5-1.5.25-2.25 1-2.5 2.5-.25-1.5-1-2.25-2.5-2.5 1.5-.15 2.25-.9 2.5-2.5z"/>',
+  send: '<path d="M12 19V5m0 0-6 6m6-6 6 6"/>',
+  stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  grip: '<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>',
+  mountain: '<path d="m3 19 6.5-11 4 6.5 2.5-3.5L21 19z"/><path d="m8 10.5 1.5 1.5 1.5-1.5"/>',
+  scale: '<path d="M12 4v16M5 8h14"/><path d="M5 8 2.5 14a3 3 0 0 0 5 0zM19 8l-2.5 6a3 3 0 0 0 5 0z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+  link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
+  download: '<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>',
+  flame: '<path d="M12 21c4 0 7-2.8 7-6.8 0-4.2-3.4-6.6-4.5-10.2-2.6 1.6-3.8 4-3.5 6.5-1.4-.6-2.3-1.8-2.5-3.3C6 9 5 11.4 5 14.2 5 18.2 8 21 12 21z"/>',
+  pause: '<path d="M9 5v14M15 5v14"/>',
+  bowl: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-1.5 1-2 1-3.5M12 7c0-1.5 1-2 1-3.5M16 7c0-1.5 1-2 1-3.5"/>',
+  note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M9 9h6M9 13h4"/>',
+};
+const ic = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
+
+const TILE = ["#C8472D", "#E08A1E", "#4F7A3A", "#7B4B6E", "#2F6F7A", "#7A5236", "#8C8A2E", "#B4533A", "#3E6A9A"];
+function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function tile(name, big = false) {
+  const c = TILE[hash(name) % TILE.length];
+  const letter = (String(name).trim().match(/\p{L}|\d/u) || ["?"])[0].toUpperCase();
+  return `<span class="tile${big ? " big" : ""}" style="background:linear-gradient(140deg,color-mix(in srgb,${c} 70%,#FFE9C9),${c})">${esc(letter)}</span>`;
+}
+function num(x) { if (x == null || x === "") return ""; const r = Math.round(Number(x) * 100) / 100; return String(r); }
+function plural(unit, n) {
+  if (!unit) return "";
+  if (Math.abs(n - 1) < 1e-9) return unit;
+  const irr = { loaf: "loaves", leaf: "leaves", knife: "knives", serving: "servings", batch: "batches", dish: "dishes", glass: "glasses" };
+  if (irr[unit]) return irr[unit];
+  if (/(s|x|ch|sh)$/.test(unit)) return unit;
+  if (/[^aeiou]y$/.test(unit)) return unit.slice(0, -1) + "ies";
+  return unit + "s";
+}
+const makes = (n, unit) => `${num(n)} ${plural(unit || "serving", Number(n))}`;
+function ago(iso) {
+  if (!iso) return "";
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  const d = Math.round(s / 86400);
+  return d === 1 ? "yesterday" : d < 30 ? `${d} days ago` : new Date(iso).toLocaleDateString();
+}
+function greeting() {
+  const h = new Date().getHours();
+  return h < 5 ? "Late-night cooking" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+function debounce(fn, ms) { let t; const d = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; d.flush = () => { clearTimeout(t); return fn(); }; d.cancel = () => clearTimeout(t); return d; }
+function typing(e) { const t = e.target; return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)); }
+
+/* ================================================================== api */
+async function api(path, opts = {}) {
+  const init = { method: opts.method || (opts.body ? "POST" : "GET"), headers: {} };
+  if (opts.body !== undefined) { init.body = JSON.stringify(opts.body); init.headers["Content-Type"] = "application/json"; }
+  let r;
+  try { r = await fetch(path, init); } catch { throw Object.assign(new Error("Can't reach the Cookbook — is it still running on the computer?"), { status: 0 }); }
+  let j = null;
+  try { j = await r.json(); } catch { /* not json */ }
+  if (!r.ok) throw Object.assign(new Error((j && j.error) || `Something went wrong (${r.status})`), { status: r.status, data: j });
+  return j;
+}
+
+/* ================================================================ state */
+const S = {
+  data: null,            // /api/state
+  route: { name: "home" },
+  view: null,            // recipe view from the server
+  edit: null,            // editor state
+  cook: null,            // cooking session payload
+  cookIdx: 0,
+  tag: store.get("cb-tag", null),
+  q: "",
+  bakers: store.get("cb-bakers", true),
+  chatOpen: store.get("cb-chat-open", null),
+  side: store.get("cb-side", "recipes"),
+  book: null,            // book being shown
+};
+const shell = $("#shell");
+
+/* =============================================================== toasts */
+function toast(msg, { action, onAction, bad = false, ms = 6000 } = {}) {
+  const el = document.createElement("div");
+  el.className = "toast" + (bad ? " bad" : "");
+  el.innerHTML = `<span>${esc(msg)}</span>${action ? `<button class="act">${esc(action)}</button>` : ""}<button class="x" aria-label="Close">${ic("x", "s")}</button>`;
+  const close = () => { el.style.opacity = "0"; el.style.transition = "opacity .2s"; setTimeout(() => el.remove(), 200); };
+  if (action) $(".act", el).onclick = () => { close(); onAction && onAction(); };
+  $(".x", el).onclick = close;
+  const box = $("#toasts");
+  [...box.children].filter((t) => t.textContent === el.textContent).forEach((t) => t.remove());
+  box.append(el);
+  while (box.children.length > 3) box.firstElementChild.remove();
+  setTimeout(close, ms);
+  return close;
+}
+const fail = (e) => toast(e.message || String(e), { bad: true, ms: 8000 });
+
+/* =============================================================== router */
+function parseHash() {
+  const h = location.hash.replace(/^#\/?/, "");
+  const [path, qs] = h.split("?");
+  const q = Object.fromEntries(new URLSearchParams(qs || ""));
+  const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === "r" && parts[1]) return { name: parts[2] === "edit" ? "edit" : "recipe", id: parts[1], q };
+  if (parts[0] === "b" && parts[1] && parts[2] === "r" && parts[3]) return { name: parts[4] === "edit" ? "edit" : "recipe", book: parts[1], id: parts[3], q };
+  if (parts[0] === "b" && parts[1]) return { name: "book", book: parts[1], q };
+  if (parts[0] === "new") return { name: "new", q };
+  if (parts[0] === "cook" && parts[1]) return { name: "cook", sid: parts[1], q };
+  return { name: "home", q };
+}
+function nav(hash, { replace = false } = {}) {
+  if (replace) { history.replaceState(null, "", hash); route(); }
+  else if (location.hash === hash) route();
+  else location.hash = hash;
+}
+const qstr = (q) => { const qs = new URLSearchParams(Object.entries(q || {}).filter(([, v]) => v !== undefined && v !== null && v !== "")).toString(); return qs ? "?" + qs : ""; };
+const recipeHash = (id, q = {}) => `#/r/${encodeURIComponent(id)}${qstr(q)}`;
+const bookHash = (bid) => `#/b/${encodeURIComponent(bid)}`;
+const bookRecipeHash = (bid, id, q = {}) => `#/b/${encodeURIComponent(bid)}/r/${encodeURIComponent(id)}${qstr(q)}`;
+// the recipe being shown: household, or a book's edition of it
+const hereHash = (id, q = {}) => (S.route.book ? bookRecipeHash(S.route.book, id, q) : recipeHash(id, q));
+const hereEditHash = (id) => `${hereHash(id)}/edit`;
+const recipeApi = (id, book = S.route.book) => (book ? `/api/books/${encodeURIComponent(book)}/recipes/${encodeURIComponent(id)}` : `/api/recipes/${encodeURIComponent(id)}`);
+
+async function route() {
+  const prev = S.route;
+  S.route = parseHash();
+  const r = S.route;
+  closePopover();
+  if (S.edit && S.edit.id && S.edit.dirty && !(r.name === "edit" && r.id === S.edit.id && r.book === S.edit.book)) await saveEdit.flush();
+  if (r.book && S.side !== "books") { S.side = "books"; store.set("cb-side", "books"); renderSide(); }
+  if (r.name !== "cook" && !$("#cook").hidden) closeCookOverlay();
+  shell.classList.toggle("route-list", r.name === "home");
+  shell.classList.toggle("route-recipe", r.name !== "home");
+  renderList();
+  if (r.name === "home") { S.view = null; S.edit = null; renderHome(); }
+  else if (r.name === "book") { S.view = null; S.edit = null; await loadBook(); }
+  else if (r.name === "recipe") { S.edit = null; await loadRecipe({ keepScroll: prev.name === "recipe" && prev.id === r.id }); }
+  else if (r.name === "edit") { await openEditor(r.id); }
+  else if (r.name === "new") { openDraft(); }
+  else if (r.name === "cook") { await openCook(r.sid); }
+  renderChatContext();
+  if (r.name !== "recipe" || prev.id !== r.id || prev.book !== r.book) { if (r.name !== "cook" && !(r.name === "book" && prev.name === "book" && prev.book === r.book)) $("#main").scrollTop = 0; }
+}
+
+/* ============================================================== sidebar */
+function renderSide() {
+  const d = S.data;
+  $("#side").innerHTML = `
+    <div class="brand">
+      <span class="brand-mark">${ic("book")}</span>
+      <div><div class="brand-name">Cookbook</div><div class="brand-sub">${d ? `${d.recipes.length} recipe${d.recipes.length === 1 ? "" : "s"}` : ""}</div></div>
+      <span class="spacer"></span>
+      <button class="iconbtn" id="themeBtn" title="Light or dark">${ic(document.documentElement.dataset.theme === "dark" ? "sun" : "moon")}</button>
+    </div>
+    <div class="sidetabs"><span class="seg" id="sideTabs"><button data-t="recipes" class="${S.side === "recipes" ? "on" : ""}">${ic("bowl", "s")} Recipes</button><button data-t="books" class="${S.side === "books" ? "on" : ""}">${ic("book", "s")} Books${d && d.books.length ? ` <span class="n">${d.books.length}</span>` : ""}</button></span></div>
+    <label class="search">${ic("search", "s")}<span class="sr">Search recipes</span>
+      <input id="q" type="search" placeholder="Search recipes" autocomplete="off" value="${esc(S.q)}"><kbd>/</kbd></label>
+    <div class="tagbar" id="tagbar"></div>
+    <div class="rlist" id="rlist"></div>
+    <div class="side-foot">
+      ${S.side === "books" ? `<button class="btn small primary" id="newBookBtn">${ic("plus", "s")} New book</button>`
+        : `<button class="btn small primary" id="newBtn" title="New recipe (N)">${ic("plus", "s")} New</button>`}
+      <button class="btn small" id="importBtn" title="Import a recipe or a cookbook file (I)">${ic("import", "s")} Import</button>
+      <button class="iconbtn" id="sideMore" title="Share and export">${ic("more")}</button>
+      <span class="grow"></span>
+      ${phone() && d && d.claude ? `<button class="iconbtn" id="sideAsk" title="Ask Claude" style="color:var(--saffron-2)">${ic("spark")}</button>` : ""}
+      ${d && d.local ? `<button class="iconbtn" id="shareBtn" title="Open on your phone">${ic("phone")}</button>` : ""}
+      <button class="iconbtn" id="setBtn" title="Settings">${ic("gear")}</button>
+    </div>`;
+  $("#q").addEventListener("input", (e) => { S.q = e.target.value; renderList(); if (S.route.name === "home") renderHome(); });
+  $("#q").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { const first = $("#rlist .rrow"); if (first) { first.click(); e.target.blur(); } }
+    if (e.key === "Escape") { e.target.value = ""; S.q = ""; renderList(); e.target.blur(); if (S.route.name === "home") renderHome(); }
+  });
+  if ($("#newBtn")) $("#newBtn").onclick = () => nav("#/new");
+  if ($("#newBookBtn")) $("#newBookBtn").onclick = openNewBook;
+  $("#sideMore").onclick = (e) => popover(e.currentTarget, [
+    { icon: "download", label: "Export or share recipes…", run: () => openExport({}) },
+    { icon: "import", label: "Import a cookbook file…", run: () => openImport("file") },
+    { icon: "plus", label: "New book…", run: openNewBook },
+  ]);
+  $$("#sideTabs button").forEach((b) => (b.onclick = () => { S.side = b.dataset.t; store.set("cb-side", S.side); renderSide(); }));
+  $("#importBtn").onclick = () => openImport();
+  $("#setBtn").onclick = openSettings;
+  if ($("#shareBtn")) $("#shareBtn").onclick = openShare;
+  if ($("#sideAsk")) $("#sideAsk").onclick = () => toggleChat(true);
+  $("#themeBtn").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  renderList();
+}
+
+function filtered() {
+  if (!S.data) return [];
+  const q = S.q.trim().toLowerCase();
+  const words = q.split(/\s+/).filter(Boolean);
+  return S.data.recipes.filter((r) => (!S.tag || r.tags.includes(S.tag)) && words.every((w) => r.search.includes(w)));
+}
+
+function renderList() {
+  const d = S.data;
+  if (!d || !$("#rlist")) return;
+  const tb = $("#tagbar");
+  if (S.side === "books") {
+    tb.innerHTML = "";
+    const q = S.q.trim().toLowerCase();
+    const list = d.books.filter((b) => !q || `${b.title} ${b.subtitle} ${b.author}`.toLowerCase().includes(q));
+    $("#rlist").innerHTML = list.length ? list.map((b, i) => {
+      const n = b.n_recipes || 0;
+      return `<a class="rrow ${b.id === S.route.book ? "on" : ""}" href="${bookHash(b.id)}" style="--i:${i}">
+        <span class="tile booktile">${ic("book")}</span>
+        <div style="min-width:0;flex:1"><div class="rname">${esc(b.title)}</div>
+        <div class="rmeta">${n} recipe${n === 1 ? "" : "s"}${n ? ` · ${b.status.ready} ready` : ""}${b.author ? " · " + esc(b.author) : ""}</div>
+        ${n ? `<div class="minibar"><i class="ready" style="width:${(b.status.ready / n) * 100}%"></i><i class="edited" style="width:${(b.status.edited / n) * 100}%"></i></div>` : ""}</div></a>`;
+    }).join("") : `<div class="none">${d.books.length ? "No book matches." : `Writing a cookbook? A book gathers your recipes into chapters, with its own edited copy of each, a house style, and PDF / Markdown export.<br><button class="btn small primary" id="firstBook" style="margin-top:12px">${ic("plus", "s")} Start a book</button>`}</div>`;
+    const fb = $("#firstBook"); if (fb) fb.onclick = openNewBook;
+    return;
+  }
+  if (d.tags.length) {
+    tb.innerHTML = `<button class="chip ${S.tag ? "" : "on"}" data-tag="">All</button>` +
+      d.tags.map(([t, n]) => `<button class="chip ${S.tag === t ? "on" : ""}" data-tag="${esc(t)}">${esc(t)} <span class="n">${n}</span></button>`).join("");
+    $$(".chip", tb).forEach((b) => (b.onclick = () => { S.tag = b.dataset.tag || null; store.set("cb-tag", S.tag); renderList(); if (S.route.name === "home") renderHome(); }));
+  } else tb.innerHTML = "";
+  const list = filtered();
+  const cooking = new Set((d.cooking || []).map((s) => s.recipe_id));
+  const cur = S.route.id;
+  $("#rlist").innerHTML = list.length ? list.map((r, i) => `
+      <a class="rrow ${r.id === cur ? "on" : ""}" href="${recipeHash(r.id)}" style="--i:${Math.min(i, 20)}">
+        ${tile(r.name)}
+        <div style="min-width:0"><div class="rname">${esc(r.name)}</div>
+        <div class="rmeta">${esc(makes(r.servings, r.yield_unit))}${r.tags.length ? " · " + esc(r.tags.slice(0, 2).join(", ")) : ""}</div></div>
+        ${cooking.has(r.id) ? '<span class="cooking-dot" title="Cooking now"></span>' : ""}
+      </a>`).join("")
+    : `<div class="none">${d.recipes.length ? `Nothing matches “${esc(S.q || S.tag)}”.<br><button class="btn small" id="clearQ" style="margin-top:10px">Show all recipes</button>` : "No recipes yet."}</div>`;
+  const cq = $("#clearQ");
+  if (cq) cq.onclick = () => { S.q = ""; S.tag = null; store.set("cb-tag", null); $("#q").value = ""; renderList(); if (S.route.name === "home") renderHome(); };
+}
+
+/* ================================================================= home */
+function renderHome() {
+  const d = S.data;
+  const m = $("#main");
+  if (!d) return;
+  if (!d.recipes.length) {
+    m.innerHTML = `<div class="page"><div class="empty">
+      <div class="art">${ic("bowl")}</div>
+      <h2>Your cookbook is empty</h2>
+      <p>Start with ${d.examples} tried-and-tested staples (bread, pizza dough, pancakes, sauces…), write your own, or let Claude read one from a link.</p>
+      <div class="row">
+        <button class="btn primary big" id="addStarters">${ic("book")} Add ${d.examples} starter recipes</button>
+        <button class="btn big" id="eNew">${ic("plus")} New recipe</button>
+        <button class="btn big" id="eImp">${ic("import")} Import</button>
+      </div></div></div>`;
+    $("#addStarters").onclick = async () => { try { const r = await api("/api/starters", { body: {} }); toast(`Added ${r.added} recipes`); await refresh(); } catch (e) { fail(e); } };
+    $("#eNew").onclick = () => nav("#/new");
+    $("#eImp").onclick = openImport;
+    return;
+  }
+  const list = filtered();
+  const recent = [...d.recipes].sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || "")).slice(0, 4);
+  const cooking = d.cooking || [];
+  const card = (r, i) => `
+    <a class="rcard" href="${recipeHash(r.id)}" style="--i:${i}">
+      ${tile(r.name, true)}
+      <div><h3>${esc(r.name)}</h3><div class="rmeta">${esc(makes(r.servings, r.yield_unit))} · ${r.n_ingredients} ingredients · ${r.n_steps} steps</div></div>
+      <div class="tags">${r.tags.slice(0, 3).map((t) => `<span class="minitag">${esc(t)}</span>`).join("")}</div>
+    </a>`;
+  const filt = S.q || S.tag;
+  m.innerHTML = `<div class="page">
+    <div class="hello">${greeting()}</div>
+    <h1 class="hero-title">What are we <em>cooking</em> today?</h1>
+    ${cooking.map((s) => {
+      const p = s.steps_total ? Math.round((s.steps_done / s.steps_total) * 100) : 0;
+      return `<div class="cookcard"><div class="ring" style="--p:${p}"><span>${s.steps_done}/${s.steps_total}</span></div>
+        <div class="grow"><div class="t">${esc(s.recipe_name)}</div><div class="s">You're cooking this · step ${Math.min(s.steps_done + 1, s.steps_total)} of ${s.steps_total}${s.scale && s.scale.factor !== 1 ? ` · ×${num(s.scale.factor)}` : ""}</div></div>
+        <a class="btn herb" href="#/cook/${encodeURIComponent(s.id)}">${ic("play", "s")} Continue</a></div>`;
+    }).join("")}
+    ${!filt ? `<div class="section-h"><h2>Recently changed</h2></div><div class="cards">${recent.map(card).join("")}</div>` : ""}
+    <div class="section-h"><h2>${filt ? "Matching recipes" : "All recipes"}</h2><span class="hint">${list.length}${S.tag ? ` · tagged “${esc(S.tag)}”` : ""}</span></div>
+    <div class="cards">${list.map((r, i) => card(r, Math.min(i, 12))).join("") || `<p class="hint" style="color:var(--muted)">Nothing matches. Try another word.</p>`}</div>
+  </div>`;
+}
+
+/* =============================================================== recipe */
+function unitsMode() { return (S.data && S.data.settings.units) || "as-written"; }
+
+async function loadRecipe({ keepScroll = false } = {}) {
+  const r = S.route;
+  const q = new URLSearchParams({ units: unitsMode() });
+  for (const k of ["x", "servings", "weight"]) if (r.q[k]) q.set(k, r.q[k]);
+  const top = $("#main").scrollTop;
+  try {
+    S.view = await api(`${recipeApi(r.id)}?${q}`);
+  } catch (e) {
+    S.view = null;
+    if (e.status === 404) {
+      $("#main").innerHTML = `<div class="page"><div class="empty"><div class="art">${ic("book")}</div><h2>This recipe isn't here any more</h2>
+        <p>It may have been deleted or renamed.</p><div class="row"><a class="btn primary" href="#/">Back to the cookbook</a></div></div></div>`;
+      return;
+    }
+    return fail(e);
+  }
+  renderRecipe();
+  if (keepScroll) $("#main").scrollTop = top;
+}
+
+function gotKey() { return `cb-got:${S.route.book ? S.route.book + "/" : ""}${S.route.id}`; }
+
+function stepHTML(step) {
+  let out = "", at = 0;
+  for (const t of step.timers || []) {
+    out += esc(step.text.slice(at, t.start));
+    out += `<button class="tchip" data-sec="${t.seconds}" data-max="${t.max_seconds || ""}" data-label="${esc(t.label)}" title="Start a ${esc(t.label)} timer">${ic("timer")}${esc(t.label)}</button>`;
+    at = t.end;
+  }
+  return out + esc(step.text.slice(at));
+}
+
+function ingHTML(rows, got, showPct) {
+  return rows.map((g, i) => `
+    <li class="ing ${got.has(i) ? "got" : ""}" data-i="${i}" title="${g.original ? esc(`As written: ${g.original}`) : ""}">
+      <span class="box"></span>
+      <span class="amt">${g.approx ? '<span class="approx">≈</span>' : ""}${esc(g.text_amount)}<small>${esc(g.text_unit)}</small></span>
+      <span class="nm">${esc(g.name)}</span>
+      <span class="pct">${showPct && g.bakers_percent ? num(g.bakers_percent) + "%" : ""}</span>
+    </li>`).join("");
+}
+
+function renderRecipe() {
+  const v = S.view;
+  if (!v) return;
+  const r = v.recipe;
+  const got = new Set(store.get(gotKey(), []));
+  const f = v.factor;
+  const scaled = Math.abs(f - 1) > 1e-6;
+  const mode = v.mode;
+  const base = Number(r.servings) || 1;
+  const bk = v.book;            // set when this is a book's edition
+  const printed = bk && S.printed;
+  const cooking = bk ? null : (S.data.cooking || []).find((s) => s.recipe_id === r.id);
+  const showPct = v.has_bakers && S.bakers;
+  const quick = [[0.5, "½"], [1, "1×"], [2, "2×"], [3, "3×"]];
+  $("#main").innerHTML = `<article class="recipe">
+    <div class="crumbs">
+      ${bk ? `<a class="btn small ghost booklink" href="${bookHash(bk.id)}">${ic("left", "s")} ${esc(bk.title)}</a>
+              <span class="seg" id="status">${["draft", "edited", "ready"].map((x) => `<button data-s="${x}" class="st-${x} ${r.status === x ? "on" : ""}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</span>`
+           : `<a class="btn small ghost back" href="#/">${ic("left", "s")} Recipes</a>
+              ${r.tags.map((t) => `<button class="chip" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}`}
+    </div>
+    ${bk && bk.origin && bk.origin.changed ? `<div class="banner">${ic("spark", "s")}<span class="grow">Your family recipe “${esc(bk.origin.name)}” changed after you added it to this book.</span>
+      <a class="btn small" href="${recipeHash(bk.origin.id)}">Open it</a><button class="btn small primary" id="refreshOrigin">Update this edition from it</button></div>` : ""}
+    <h1 class="r-title">${esc(r.name)}</h1>
+    ${bk && r.headnote ? `<p class="headnote">${esc(r.headnote)}</p>` : ""}
+    <div class="r-meta">
+      <span>Makes <b>${esc(makes(base, r.yield_unit))}</b></span>
+      <span>${r.ingredients.length} ingredients</span><span>${r.steps.length} steps</span>
+      ${v.total_grams ? `<span>${num(v.total_grams * (1 / f))} g in all</span>` : ""}
+    </div>
+    <div class="r-actions">
+      ${bk ? `<a class="btn primary" href="${hereEditHash(r.id)}">${ic("edit", "s")} Edit for the book <kbd>E</kbd></a>`
+      : cooking ? `<a class="btn herb" href="#/cook/${encodeURIComponent(cooking.id)}">${ic("play", "s")} Continue cooking · step ${Math.min(cooking.steps_done + 1, cooking.steps_total)}</a>`
+                : `<button class="btn primary" id="cookBtn">${ic("play", "s")} Start cooking <kbd>C</kbd></button>`}
+      ${bk ? "" : `<a class="btn" href="${hereEditHash(r.id)}">${ic("edit", "s")} Edit <kbd>E</kbd></a>`}
+      <button class="btn" id="askBtn">${ic("spark", "s")} Ask Claude <kbd>A</kbd></button>
+      <span class="grow"></span>
+      <button class="iconbtn" id="moreBtn" title="More">${ic("more")}</button>
+    </div>
+    <div class="scalebar">
+      <span class="lbl">Make</span>
+      <span class="stepper"><button id="sDown" aria-label="Fewer">−</button><input id="sIn" inputmode="decimal" value="${num(v.servings)}" aria-label="How many"><span class="u">${esc(plural(r.yield_unit || "serving", v.servings))}</span><button id="sUp" aria-label="More">+</button></span>
+      <span class="seg" id="quick">${quick.map(([x, l]) => `<button data-x="${x}" class="${Math.abs(f - x) < 1e-6 ? "on" : ""}">${l}</button>`).join("")}</span>
+      ${v.total_grams ? `<label class="weight">or <input id="wIn" inputmode="decimal" placeholder="${num(v.total_grams)}" value="${v.scale.weight ? num(v.scale.weight) : ""}"> g total</label>` : ""}
+      ${scaled ? `<span class="changed">×${num(f)}</span><button class="btn small ghost" id="sReset">${ic("undo", "s")} Original</button>` : ""}
+      <span style="flex:1"></span>
+      <span class="seg" id="units" title="Units">${[["as-written", "As written"], ["metric", "Grams"], ["us", "Cups"]].map(([k, l]) => `<button data-u="${k}" class="${!printed && mode === k ? "on" : ""}">${l}</button>`).join("")}${bk ? `<button data-u="printed" class="${printed ? "on" : ""}" title="As it will be printed, in the book's house style">As printed</button>` : ""}</span>
+      ${v.has_bakers ? `<span class="toggle ${S.bakers ? "on" : ""}" id="bakers" role="switch" aria-checked="${S.bakers}" tabindex="0"><i></i>Baker's %</span>` : ""}
+    </div>
+    ${v.scale_error ? `<div class="banner">${esc(v.scale_error)}</div>` : ""}
+    <div class="r-grid">
+      <section>
+        <h2 class="r-col-h">Ingredients <span class="hint">${got.size ? `${got.size} of ${v.ingredients.length} ready · <a href="#" id="clearGot">clear</a>` : "tap to tick off"}</span></h2>
+        <ul class="ings" id="ings">${printed ? bk.styled.ingredients.map((g, i) => `<li class="ing ${got.has(i) ? "got" : ""}" data-i="${i}"><span class="box"></span><span class="amt">${esc(g.amount)}</span><span class="nm">${esc(g.name)}</span><span class="pct"></span></li>`).join("") : ingHTML(v.ingredients, got, showPct)}</ul>
+      </section>
+      <section>
+        <h2 class="r-col-h">Method</h2>
+        ${r.steps.length ? `<ol class="steps">${(printed ? bk.styled.steps.map((t) => ({ text: t, timers: [] })) : v.steps).map((s, i) => `<li class="step" style="--i:${i}"><span class="num">${i + 1}</span><div class="txt">${stepHTML(s)}</div></li>`).join("")}</ol>`
+          : `<p style="color:var(--muted)">No steps yet. <a href="${hereEditHash(r.id)}">Add them</a> or ask Claude to write them.</p>`}
+        ${scaled && v.caveats.length ? `<div class="note-card scale"><h4>${ic("scale", "s")} Scaling ×${num(f)} — worth knowing</h4><ul>${v.caveats.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}
+        ${v.altitude ? altitudeCard(v.altitude) : ""}
+        ${r.notes ? `<h2 class="r-col-h" style="margin-top:26px">Notes</h2><p class="notes">${esc(printed ? bk.styled.notes : r.notes)}</p>` : ""}
+        ${bk && r.editor_notes ? `<div class="note-card editor"><h4>${ic("note", "s")} Editor's notes <span style="font-weight:500;color:var(--muted)">· private, never printed</span></h4><div style="white-space:pre-wrap;font-size:14px">${esc(r.editor_notes)}</div></div>` : ""}
+        <div class="r-foot">
+          <span>Updated ${esc(ago(r.updated_at))}</span>
+          ${bk && bk.origin && bk.origin.name ? `<span>From your family recipe <a href="${recipeHash(bk.origin.id)}">${esc(bk.origin.name)}</a></span>` : ""}
+          ${r.source ? `<span>Source: ${/^https?:\/\//.test(r.source) ? `<a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.source.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60))}</a>` : esc(r.source)}</span>` : ""}
+        </div>
+      </section>
+    </div>
+  </article>`;
+
+  // interactions
+  $$(".crumbs .chip").forEach((b) => (b.onclick = () => { S.tag = b.dataset.tag; store.set("cb-tag", S.tag); nav("#/"); }));
+  if ($("#cookBtn")) $("#cookBtn").onclick = startCooking;
+  $("#askBtn").onclick = () => toggleChat(true);
+  $("#moreBtn").onclick = (e) => recipeMenu(e.currentTarget);
+  const setScale = (q) => nav(hereHash(r.id, q), { replace: true });
+  if (bk) {
+    $$("#status button").forEach((b) => (b.onclick = () => setBookStatus(bk.id, r.id, b.dataset.s)));
+    const ro = $("#refreshOrigin");
+    if (ro) ro.onclick = async () => { try { const res = await api(`${recipeApi(r.id)}/refresh`, { body: {} }); await loadRecipe({ keepScroll: true }); toast("Updated from your family recipe — headnote kept, status back to draft", { action: "Undo", onAction: () => undoToken(res.undo, () => loadRecipe({ keepScroll: true })) }); } catch (e) { fail(e); } };
+  }
+  const stepAmt = base >= 10 ? Math.max(1, Math.round(base / 6)) : 1;
+  $("#sDown").onclick = () => { const n = Math.max(stepAmt, (Number(v.servings) || base) - stepAmt); setScale({ servings: num(n) }); };
+  $("#sUp").onclick = () => setScale({ servings: num((Number(v.servings) || base) + stepAmt) });
+  $("#sIn").onchange = (e) => { const n = parseFloat(String(e.target.value).replace(",", ".")); if (n > 0) setScale({ servings: num(n) }); };
+  $("#sIn").onkeydown = (e) => { if (e.key === "Enter") e.target.blur(); };
+  $$("#quick button").forEach((b) => (b.onclick = () => setScale(b.dataset.x === "1" ? {} : { x: b.dataset.x })));
+  if ($("#wIn")) $("#wIn").onchange = (e) => { const n = parseFloat(String(e.target.value).replace(",", ".")); setScale(n > 0 ? { weight: num(n) } : {}); };
+  if ($("#sReset")) $("#sReset").onclick = () => setScale({});
+  $$("#units button").forEach((b) => (b.onclick = () => { if (b.dataset.u === "printed") { S.printed = true; renderRecipe(); } else { S.printed = false; setUnits(b.dataset.u); } }));
+  const bkT = $("#bakers");
+  if (bkT) bkT.onclick = bkT.onkeydown = (e) => { if (e.type === "keydown" && e.key !== " " && e.key !== "Enter") return; e.preventDefault(); S.bakers = !S.bakers; store.set("cb-bakers", S.bakers); renderRecipe(); };
+  $$("#ings .ing").forEach((li) => (li.onclick = () => {
+    const i = Number(li.dataset.i);
+    got.has(i) ? got.delete(i) : got.add(i);
+    store.set(gotKey(), [...got]);
+    li.classList.toggle("got");
+    const h = li.closest("section").querySelector(".hint");
+    if (h) h.innerHTML = got.size ? `${got.size} of ${v.ingredients.length} ready · <a href="#" id="clearGot">clear</a>` : "tap to tick off";
+    bindClearGot();
+  }));
+  const bindClearGot = () => { const c = $("#clearGot"); if (c) c.onclick = (e) => { e.preventDefault(); store.set(gotKey(), []); renderRecipe(); }; };
+  bindClearGot();
+  bindTimerChips($("#main"), r.name);
+}
+
+function altitudeCard(a) {
+  const b = a.boiling || {};
+  const bp = b.boiling_point_c ?? b.celsius ?? b.boiling_point;
+  const adj = a.baking || {};
+  const items = [];
+  for (const [k, val] of Object.entries(adj)) {
+    if (["altitude_m", "altitude_ft", "band", "note", "altitude"].includes(k)) continue;
+    if (typeof val === "string") items.push(`<li><b>${esc(k.replace(/_/g, " "))}:</b> ${esc(val)}</li>`);
+  }
+  if (Array.isArray(adj.adjustments)) adj.adjustments.forEach((x) => items.push(`<li>${esc(typeof x === "string" ? x : JSON.stringify(x))}</li>`));
+  return `<div class="note-card alt"><h4>${ic("mountain", "s")} At your altitude (${num(a.altitude_m)} m)</h4>
+    ${bp ? `<div style="font-size:14px;color:var(--ink-2)">Water boils at about <b>${num(bp)} °C</b> — boiling and simmering take a little longer.</div>` : ""}
+    ${items.length ? `<ul>${items.join("")}</ul>` : ""}
+    ${adj.note ? `<div style="font-size:13px;color:var(--muted);margin-top:6px">${esc(adj.note)}</div>` : ""}</div>`;
+}
+
+async function setUnits(u) {
+  S.data.settings.units = u;
+  try { await api("/api/settings", { body: { units: u } }); } catch (e) { fail(e); }
+  if (S.route.name === "recipe") loadRecipe({ keepScroll: true });
+  if (S.cook) reloadCook();
+}
+
+/* ------------------------------------------------------------- popover */
+let pop = null;
+function closePopover() { if (pop) { pop.remove(); pop = null; } }
+function popover(anchor, items) {
+  closePopover();
+  pop = document.createElement("div");
+  pop.className = "note-card";
+  Object.assign(pop.style, { position: "fixed", zIndex: 50, padding: "6px", margin: 0, minWidth: "230px", boxShadow: "var(--shadow-lift)" });
+  pop.innerHTML = items.map((it, i) => it === "-" ? '<div style="height:1px;background:var(--line);margin:4px 6px"></div>'
+    : `<button class="btn ghost ${it.danger ? "danger" : ""}" data-i="${i}" style="width:100%;justify-content:flex-start;font-weight:550">${ic(it.icon, "s")} ${esc(it.label)}</button>`).join("");
+  document.body.append(pop);
+  const r = anchor.getBoundingClientRect();
+  const w = pop.offsetWidth;
+  pop.style.top = `${Math.min(r.bottom + 6, innerHeight - pop.offsetHeight - 10)}px`;
+  pop.style.left = `${Math.max(10, Math.min(r.right - w, innerWidth - w - 10))}px`;
+  $$("button", pop).forEach((b) => (b.onclick = () => { const it = items[Number(b.dataset.i)]; closePopover(); it.run(); }));
+  setTimeout(() => document.addEventListener("click", function off(e) { if (pop && !pop.contains(e.target)) { closePopover(); } document.removeEventListener("click", off); }), 0);
+}
+
+function recipeMenu(anchor) {
+  const v = S.view, r = v.recipe;
+  const scaled = Math.abs(v.factor - 1) > 1e-6;
+  if (v.book) {
+    return popover(anchor, [
+      ...(v.book.origin && v.book.origin.name ? [{ icon: "book", label: "Open the family recipe", run: () => nav(recipeHash(v.book.origin.id)) }] : []),
+      { icon: "download", label: "Download as JSON", run: () => downloadJSON(r) },
+      "-",
+      { icon: "trash", label: "Remove from the book", danger: true, run: () => removeFromBook(v.book.id, r) },
+    ]);
+  }
+  popover(anchor, [
+    { icon: "copy", label: "Duplicate", run: () => duplicate(r.id, {}) },
+    ...(scaled ? [{ icon: "scale", label: `Save a copy for ${makes(v.servings, r.yield_unit)}`, run: () => duplicate(r.id, { factor: v.factor, name: `${r.name} (${makes(v.servings, r.yield_unit)})` }) }] : []),
+    { icon: "download", label: "Download as JSON", run: () => downloadJSON(r) },
+    { icon: "book", label: "Add to a book…", run: () => openAddToBook([r.id]) },
+    { icon: "import", label: "Share as a cookbook file", run: () => download(`/export/package?ids=${encodeURIComponent(r.id)}&title=${encodeURIComponent(r.name)}`) },
+    "-",
+    { icon: "trash", label: "Delete recipe", danger: true, run: () => deleteRecipe(r) },
+  ]);
+}
+
+async function duplicate(id, body) {
+  try {
+    const r = await api(`/api/recipes/${encodeURIComponent(id)}/duplicate`, { body });
+    await refresh();
+    nav(recipeHash(r.id));
+    toast(`Made “${r.name}”`, { action: "Edit it", onAction: () => nav(`#/r/${encodeURIComponent(r.id)}/edit`) });
+  } catch (e) { fail(e); }
+}
+
+function downloadJSON(r) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }));
+  a.download = `${r.id}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function deleteRecipe(r) {
+  try {
+    const res = await api(`/api/recipes/${encodeURIComponent(r.id)}`, { method: "DELETE" });
+    await refresh();
+    nav("#/");
+    toast(`Deleted “${r.name}”`, { action: "Undo", ms: 10000, onAction: () => undoToken(res.undo, () => nav(recipeHash(r.id))) });
+  } catch (e) { fail(e); }
+}
+
+async function undoToken(token, then) {
+  try { await api(`/api/undo/${token}`, { body: {} }); await refresh(); toast("Undone"); then && then(); }
+  catch (e) { fail(e); }
+}
+
+/* =============================================================== editor */
+const UNITS = ["g", "kg", "ml", "l", "cup", "tbsp", "tsp", "oz", "lb", "count", "clove", "slice", "leaf", "pinch", "to taste", "can"];
+
+function blankRecipe() { return { name: "", servings: 4, yield_unit: "serving", tags: [], ingredients: [{ amount: "", unit: "g", name: "" }], steps: [""], notes: "", source: "" }; }
+function editable(r) {
+  return {
+    name: r.name || "", servings: r.servings ?? 1, yield_unit: r.yield_unit || "serving", tags: [...(r.tags || [])],
+    ingredients: (r.ingredients || []).map((i) => ({ amount: i.amount === 0 && /taste/.test(i.unit || "") ? "" : num(i.amount), unit: i.unit || "", name: i.name })),
+    steps: [...(r.steps || [])], notes: r.notes || "", source: r.source || "",
+    headnote: r.headnote || "", editor_notes: r.editor_notes || "", status: r.status || "draft",
+  };
+}
+
+async function openEditor(id) {
+  const book = S.route.book || null;
+  if (!(S.edit && S.edit.id === id && S.edit.book === book)) {
+    try {
+      const v = await api(`${recipeApi(id, book)}?units=as-written`);
+      S.edit = { id, book, bookTitle: v.book && v.book.title, base: v.recipe.updated_at, data: editable(v.recipe), dirty: false, status: "saved" };
+    } catch (e) { fail(e); return nav("#/"); }
+  }
+  renderEditor();
+}
+
+function openDraft() {
+  if (!(S.edit && !S.edit.id)) S.edit = { id: null, data: blankRecipe(), dirty: false, status: "draft" };
+  renderEditor();
+  setTimeout(() => { const t = $("#eName"); if (t && !t.value) t.focus(); }, 30);
+}
+
+function saveStateHTML() {
+  const e = S.edit;
+  if (!e.id) return `<span class="savestate">${e.imported ? "Imported — check it, then save" : "Not saved yet"}</span>`;
+  return { saving: `<span class="savestate">${ic("timer", "s")} Saving…</span>`, saved: `<span class="savestate ok">${ic("check", "s")} All changes saved</span>`,
+    dirty: `<span class="savestate">Editing…</span>`, error: `<span class="savestate bad">Couldn't save · <a href="#" id="retry">Retry</a></span>` }[e.status] || "";
+}
+function updateSaveState() {
+  const el = $("#saveState");
+  if (el) { el.innerHTML = saveStateHTML(); const rt = $("#retry"); if (rt) rt.onclick = (ev) => { ev.preventDefault(); saveEdit.flush(); }; }
+}
+
+function renderEditor() {
+  const e = S.edit, d = e.data;
+  const isNew = !e.id;
+  $("#main").innerHTML = `<article class="recipe edit">
+    <div class="crumbs"><a class="btn small ghost ${e.book ? "booklink" : "back"}" href="${isNew ? "#/" : hereHash(e.id)}">${ic("left", "s")} ${isNew ? "Recipes" : e.book ? "Back to the recipe" : "Recipe"}</a>
+      ${e.book ? `<span class="chip on">${ic("book", "s")} Editing the edition in “${esc(e.bookTitle || "")}” · your family recipe stays as it is</span>` : ""}</div>
+    <div id="conflict"></div>
+    <div class="r-actions" style="margin-top:0">
+      <span id="saveState">${saveStateHTML()}</span><span class="grow"></span>
+      ${isNew ? `<a class="btn" href="#/" id="discard">Discard</a><button class="btn primary" id="saveNew">${ic("check", "s")} Save recipe</button>`
+              : `<button class="btn primary" id="doneBtn">${ic("check", "s")} Done</button>`}
+    </div>
+    <input class="r-title-in" id="eName" placeholder="Recipe name" value="${esc(d.name)}" aria-label="Recipe name">
+    ${e.book ? `<label class="field" style="margin-bottom:12px"><span>Headnote · the short introduction printed above the recipe</span><textarea class="in headnote-in" id="eHead" rows="2" placeholder="Why this recipe matters, when to make it, what makes it work…">${esc(d.headnote)}</textarea></label>
+      <div class="fields"><div class="field"><span>Status</span><span class="seg" id="eStatus">${["draft", "edited", "ready"].map((x) => `<button data-s="${x}" class="st-${x} ${d.status === x ? "on" : ""}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</span></div></div>` : ""}
+    <div class="fields">
+      <label class="field"><span>Makes</span><input class="in" id="eServ" inputmode="decimal" style="width:80px" value="${esc(num(d.servings))}"></label>
+      <label class="field"><span>of</span><input class="in" id="eYield" list="yields" style="width:130px" value="${esc(d.yield_unit)}" placeholder="servings"></label>
+      <div class="field" style="flex:1"><span>Tags</span><div class="tagsin" id="eTags">${d.tags.map((t, i) => `<span class="chip">${esc(t)}<button data-i="${i}" aria-label="Remove ${esc(t)}">${ic("x", "s")}</button></span>`).join("")}<input id="eTagIn" placeholder="${d.tags.length ? "" : "bread, quick, vegetarian…"}" list="taglist"></div></div>
+    </div>
+    <datalist id="yields">${["serving", "loaf", "cookie", "muffin", "pizza", "cake", "batch", "jar", "piece"].map((y) => `<option value="${y}">`).join("")}</datalist>
+    <datalist id="taglist">${(S.data?.tags || []).map(([t]) => `<option value="${esc(t)}">`).join("")}</datalist>
+    <datalist id="units">${UNITS.map((u) => `<option value="${u}">`).join("")}</datalist>
+    <div class="edit-grid">
+      <section class="edit-sec"><h3>Ingredients <span class="hint">Amount, unit, name · paste a whole list into a name box</span></h3>
+        <div class="erows" id="eIngs"></div>
+        <button class="btn small addrow" id="addIng">${ic("plus", "s")} Add ingredient</button></section>
+      <section class="edit-sec"><h3>Method <span class="hint">One step per box · write times as numbers (“rest 30 min”) to get timers</span></h3>
+        <div class="erows" id="eSteps"></div>
+        <button class="btn small addrow" id="addStep">${ic("plus", "s")} Add step</button></section>
+      <section class="edit-sec"><h3>Notes</h3><textarea class="in" id="eNotes" rows="3" style="width:100%" placeholder="Tips, what worked, what to try next time">${esc(d.notes)}</textarea></section>
+      <section class="edit-sec"><h3>Source</h3><input class="in" id="eSource" style="width:100%" placeholder="A link, a book, Grandma…" value="${esc(d.source)}"></section>
+      ${e.book ? `<section class="edit-sec"><h3>Editor's notes <span class="hint">Private: tester feedback, questions for the publisher · never printed</span></h3><textarea class="in" id="eEdNotes" rows="3" style="width:100%">${esc(d.editor_notes)}</textarea></section>` : ""}
+      ${isNew ? "" : e.book ? `<section class="edit-sec"><button class="btn danger" id="eRemove">${ic("trash", "s")} Remove from the book</button></section>`
+        : `<section class="edit-sec"><button class="btn danger" id="eDelete">${ic("trash", "s")} Delete this recipe</button></section>`}
+    </div>
+  </article>`;
+  renderIngRows();
+  renderStepRows();
+  const bind = (id, key, conv = (x) => x) => ($(id).oninput = (ev) => { d[key] = conv(ev.target.value); changed(); });
+  bind("#eName", "name"); bind("#eServ", "servings"); bind("#eYield", "yield_unit"); bind("#eNotes", "notes"); bind("#eSource", "source");
+  autosize($("#eNotes"));
+  if (e.book) {
+    bind("#eHead", "headnote"); bind("#eEdNotes", "editor_notes"); autosize($("#eHead")); autosize($("#eEdNotes"));
+    $$("#eStatus button").forEach((b) => (b.onclick = () => { d.status = b.dataset.s; $$("#eStatus button").forEach((x) => x.classList.toggle("on", x === b)); changed(); }));
+    $("#eRemove").onclick = async () => { saveEdit.cancel(); const { id, book } = e; S.edit = null; await removeFromBook(book, { id, name: d.name }); };
+  }
+  const tagIn = $("#eTagIn");
+  const addTag = () => { const t = tagIn.value.trim().toLowerCase().replace(/,$/, ""); if (t && !d.tags.includes(t)) { d.tags.push(t); changed(); } tagIn.value = ""; renderEditor(); $("#eTagIn").focus(); };
+  tagIn.onkeydown = (ev) => {
+    if (ev.key === "Enter" || ev.key === ",") { ev.preventDefault(); addTag(); }
+    else if (ev.key === "Backspace" && !tagIn.value && d.tags.length) { d.tags.pop(); changed(); renderEditor(); $("#eTagIn").focus(); }
+  };
+  tagIn.onchange = () => { if (tagIn.value.trim()) addTag(); };
+  $$("#eTags .chip button").forEach((b) => (b.onclick = () => { d.tags.splice(Number(b.dataset.i), 1); changed(); renderEditor(); }));
+  $("#addIng").onclick = () => { d.ingredients.push({ amount: "", unit: "g", name: "" }); changed(); renderIngRows(); focusRow("#eIngs", d.ingredients.length - 1, ".amount"); };
+  $("#addStep").onclick = () => { d.steps.push(""); changed(); renderStepRows(); focusRow("#eSteps", d.steps.length - 1, "textarea"); };
+  if ($("#doneBtn")) $("#doneBtn").onclick = async () => { await saveEdit.flush(); if (S.edit.status !== "error") nav(hereHash(e.id)); };
+  if ($("#saveNew")) $("#saveNew").onclick = saveNew;
+  if ($("#eDelete")) $("#eDelete").onclick = async () => { saveEdit.cancel(); const id = e.id; const name = d.name; S.edit = null; await deleteRecipe({ id, name }); };
+}
+
+function focusRow(sel, i, inner) { setTimeout(() => { const row = $$(`${sel} .erow`)[i]; if (row) $(inner, row).focus(); }, 20); }
+function autosize(t) { if (!t) return; const f = () => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }; f(); t.addEventListener("input", f); }
+
+const FRAC = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125 };
+function parseAmount(s) {
+  s = String(s).trim();
+  if (!s) return null;
+  let total = 0, ok = false;
+  for (const part of s.split(/\s+/)) {
+    if (FRAC[part]) { total += FRAC[part]; ok = true; continue; }
+    const m = part.match(/^(\d+(?:[.,]\d+)?)([½¼¾⅓⅔⅛])?$/);
+    const fr = part.match(/^(\d+)\/(\d+)$/);
+    if (m) { total += parseFloat(m[1].replace(",", ".")) + (m[2] ? FRAC[m[2]] : 0); ok = true; }
+    else if (fr) { total += Number(fr[1]) / Number(fr[2]); ok = true; }
+    else return null;
+  }
+  return ok ? Math.round(total * 1000) / 1000 : null;
+}
+const UNIT_RE = /^(g|grams?|kg|mg|ml|l|liters?|litres?|cups?|tbsp|tablespoons?|tsp|teaspoons?|oz|ounces?|lb|lbs|pounds?|cloves?|slices?|pinch(?:es)?|leaves|leaf|cans?|sticks?|count)\.?$/i;
+function parseIngLine(line) {
+  line = line.replace(/^[-•*\d]+[.)]\s+/, (m) => (/^\d+[.)]\s/.test(m) ? m : "")).replace(/^[-•*]\s*/, "").trim();
+  if (!line) return null;
+  const words = line.split(/\s+/);
+  let i = 0, amt = "";
+  while (i < words.length && /^[\d.,/½¼¾⅓⅔⅛]+$/.test(words[i])) { amt += (amt ? " " : "") + words[i]; i++; }
+  let unit = "";
+  if (i < words.length && UNIT_RE.test(words[i])) {
+    unit = words[i].toLowerCase().replace(/\.$/, "");
+    unit = { grams: "g", gram: "g", cups: "cup", tablespoon: "tbsp", tablespoons: "tbsp", teaspoon: "tsp", teaspoons: "tsp", ounces: "oz", ounce: "oz", lbs: "lb", pound: "lb", pounds: "lb", cloves: "clove", slices: "slice", pinches: "pinch", leaves: "leaf", liters: "l", litres: "l", liter: "l", litre: "l", cans: "can", sticks: "stick" }[unit] || unit;
+    i++;
+    if (words[i] === "of") i++;
+  }
+  const name = words.slice(i).join(" ");
+  if (!amt && !unit) return { amount: "", unit: "to taste", name: line };
+  return { amount: amt ? num(parseAmount(amt) ?? amt) : "", unit: unit || "count", name };
+}
+
+function renderIngRows() {
+  const d = S.edit.data;
+  const box = $("#eIngs");
+  box.innerHTML = d.ingredients.map((g, i) => `
+    <div class="erow" data-i="${i}" draggable="false">
+      <span class="grip" title="Drag to reorder">${ic("grip", "s")}</span>
+      <input class="in amount" value="${esc(g.amount)}" placeholder="0" inputmode="decimal" aria-label="Amount">
+      <input class="in unit" value="${esc(g.unit)}" list="units" placeholder="unit" aria-label="Unit">
+      <input class="in name" value="${esc(g.name)}" placeholder="ingredient" aria-label="Ingredient">
+      <button class="iconbtn x" title="Remove">${ic("x", "s")}</button>
+    </div>`).join("");
+  $$(".erow", box).forEach((row) => {
+    const i = Number(row.dataset.i);
+    const g = d.ingredients[i];
+    $(".amount", row).oninput = (e) => { g.amount = e.target.value; changed(); };
+    $(".unit", row).oninput = (e) => { g.unit = e.target.value; changed(); };
+    const nm = $(".name", row);
+    nm.oninput = (e) => { g.name = e.target.value; changed(); };
+    nm.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); d.ingredients.splice(i + 1, 0, { amount: "", unit: g.unit || "g", name: "" }); changed(); renderIngRows(); focusRow("#eIngs", i + 1, ".amount"); } };
+    nm.onpaste = (e) => {
+      const text = e.clipboardData.getData("text");
+      if (!text.includes("\n")) return;
+      e.preventDefault();
+      const rows = text.split(/\r?\n/).map(parseIngLine).filter(Boolean);
+      const empty = !g.name && !g.amount;
+      d.ingredients.splice(i, empty ? 1 : 0, ...rows);
+      changed(); renderIngRows();
+      toast(`Added ${rows.length} ingredients — check the amounts`);
+    };
+    $(".x", row).onclick = () => { d.ingredients.splice(i, 1); if (!d.ingredients.length) d.ingredients.push({ amount: "", unit: "g", name: "" }); changed(); renderIngRows(); };
+    dragRow(row, box, d.ingredients, renderIngRows);
+  });
+}
+
+function renderStepRows() {
+  const d = S.edit.data;
+  const box = $("#eSteps");
+  box.innerHTML = d.steps.map((s, i) => `
+    <div class="erow step-row" data-i="${i}">
+      <span class="grip" title="Drag to reorder">${ic("grip", "s")}</span>
+      <span class="n">${i + 1}</span>
+      <textarea class="in" rows="1" placeholder="What to do…" aria-label="Step ${i + 1}">${esc(s)}</textarea>
+      <button class="iconbtn x" title="Remove">${ic("x", "s")}</button>
+    </div>`).join("");
+  $$(".erow", box).forEach((row) => {
+    const i = Number(row.dataset.i);
+    const t = $("textarea", row);
+    autosize(t);
+    t.oninput = (e) => { d.steps[i] = e.target.value; changed(); };
+    t.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); d.steps.splice(i + 1, 0, ""); changed(); renderStepRows(); focusRow("#eSteps", i + 1, "textarea"); } };
+    t.onpaste = (e) => {
+      const text = e.clipboardData.getData("text");
+      if (!text.includes("\n")) return;
+      e.preventDefault();
+      const rows = text.split(/\r?\n+/).map((x) => x.replace(/^\s*(\d+[.)]|step\s*\d+[:.]?|[-•*])\s*/i, "").trim()).filter(Boolean);
+      d.steps.splice(i, d.steps[i] ? 0 : 1, ...rows);
+      changed(); renderStepRows();
+    };
+    $(".x", row).onclick = () => { d.steps.splice(i, 1); if (!d.steps.length) d.steps.push(""); changed(); renderStepRows(); };
+    dragRow(row, box, d.steps, renderStepRows);
+  });
+}
+
+let dragFrom = null;
+function dragRow(row, box, arr, rerender) {
+  const grip = $(".grip", row);
+  grip.onmousedown = grip.ontouchstart = () => (row.draggable = true);
+  row.ondragstart = (e) => { dragFrom = Number(row.dataset.i); row.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "row"); };
+  row.ondragend = () => { row.draggable = false; row.classList.remove("dragging"); $$(".over", box).forEach((x) => x.classList.remove("over")); };
+  row.ondragover = (e) => { if (dragFrom === null) return; e.preventDefault(); $$(".over", box).forEach((x) => x.classList.remove("over")); row.classList.add("over"); };
+  row.ondrop = (e) => {
+    e.preventDefault();
+    const to = Number(row.dataset.i);
+    if (dragFrom === null || dragFrom === to) return;
+    const [it] = arr.splice(dragFrom, 1);
+    arr.splice(to, 0, it);
+    dragFrom = null;
+    changed(); rerender();
+  };
+}
+
+function payload() {
+  const d = S.edit.data;
+  return { ...d, servings: d.servings, ingredients: d.ingredients.map((g) => ({ ...g, amount: g.amount === "" ? "" : (parseAmount(g.amount) ?? g.amount) })) };
+}
+
+function changed() {
+  const e = S.edit;
+  e.dirty = true;
+  if (e.id) { e.status = "dirty"; updateSaveState(); saveEdit(); }
+}
+
+const saveEdit = debounce(async () => {
+  const e = S.edit;
+  if (!e || !e.id || !e.dirty) return;
+  if (!e.data.name.trim()) { e.status = "error"; updateSaveState(); return; }
+  e.status = "saving"; updateSaveState();
+  e.dirty = false;
+  try {
+    const r = await api(recipeApi(e.id, e.book), { method: "PUT", body: { ...payload(), base_updated_at: e.base } });
+    if (S.edit !== e) return;
+    e.base = r.updated_at;
+    e.status = e.dirty ? "dirty" : "saved";
+    $("#conflict") && ($("#conflict").innerHTML = "");
+  } catch (err) {
+    e.dirty = true;
+    if (err.status === 409) { e.status = "dirty"; showConflict(err.data.recipe); }
+    else { e.status = "error"; toast(err.message, { bad: true }); }
+  }
+  updateSaveState();
+}, 700);
+
+function showConflict(theirs) {
+  const c = $("#conflict");
+  if (!c) return;
+  c.innerHTML = `<div class="banner">${ic("spark", "s")}<span class="grow">This recipe was changed somewhere else (maybe by Claude) while you were editing.</span>
+    <button class="btn small" id="cfTheirs">Load the new version</button><button class="btn small primary" id="cfMine">Keep mine</button></div>`;
+  $("#cfTheirs").onclick = () => { S.edit = { ...S.edit, base: theirs.updated_at, data: editable(theirs), dirty: false, status: "saved" }; renderEditor(); };
+  $("#cfMine").onclick = async () => { S.edit.base = theirs.updated_at; c.innerHTML = ""; S.edit.dirty = true; await saveEdit.flush(); };
+}
+
+async function saveNew() {
+  const e = S.edit;
+  if (!e.data.name.trim()) { toast("Give the recipe a name first", { bad: true }); $("#eName").focus(); return; }
+  try {
+    const r = await api("/api/recipes", { body: payload() });
+    S.edit = null;
+    await refresh();
+    nav(recipeHash(r.id), { replace: true });
+    toast(`Saved “${r.name}”`);
+  } catch (err) { fail(err); }
+}
+
+/* ============================================================ cook mode */
+async function startCooking() {
+  const v = S.view;
+  try {
+    const s = await api("/api/cook", { body: { recipe_id: v.recipe.id, factor: v.factor, units: unitsMode() } });
+    await refresh();
+    nav(`#/cook/${encodeURIComponent(s.id)}`);
+  } catch (e) { fail(e); }
+}
+
+async function openCook(sid) {
+  try { S.cook = await api(`/api/cook/${encodeURIComponent(sid)}?units=${unitsMode()}`); }
+  catch (e) { fail(e); return nav("#/"); }
+  const first = S.cook.steps.findIndex((s) => !s.done);
+  S.cookIdx = first === -1 ? S.cook.steps.length : first;
+  const el = $("#cook");
+  el.hidden = false;
+  document.body.style.overflow = "hidden";
+  keepAwake(true);
+  if (!$("#main").innerHTML.trim()) renderHome();
+  renderCook();
+}
+
+async function reloadCook() {
+  if (!S.cook) return;
+  try { S.cook = await api(`/api/cook/${encodeURIComponent(S.cook.id)}?units=${unitsMode()}`); renderCook(); }
+  catch (e) { if (e.status === 404) { toast("This cooking session has ended"); closeCook(); } }
+}
+
+function closeCookOverlay() {
+  $("#cook").hidden = true;
+  document.body.style.overflow = "";
+  keepAwake(false);
+  S.cook = null;
+}
+function closeCook() {
+  const rid = S.cook && S.cook.recipe_id;
+  closeCookOverlay();
+  nav(rid ? recipeHash(rid) : "#/");
+}
+
+function renderCook() {
+  const c = S.cook, el = $("#cook");
+  if (!c) return;
+  const n = c.steps.length;
+  const done = c.steps.filter((s) => s.done).length;
+  const idx = S.cookIdx;
+  const finished = idx >= n;
+  const checked = new Set(c.checked || []);
+  const scaled = Math.abs(c.scale.factor - 1) > 1e-6;
+  el.innerHTML = `
+    <div class="cook-top">
+      <button class="iconbtn" id="cClose" title="Leave cook mode (Esc) — your progress is kept">${ic("x")}</button>
+      <div class="grow"><div class="t">${esc(c.recipe_name)}</div>
+        <div class="s">${finished ? "All steps done" : `Step ${idx + 1} of ${n}`} · ${esc(makes(c.servings, c.yield_unit))}${scaled ? ` (×${num(c.scale.factor)})` : ""}</div>
+        <div class="progress"><i style="width:${n ? (done / n) * 100 : 0}%"></i></div></div>
+      <span class="seg" id="cUnits">${[["as-written", "As written"], ["metric", "Grams"], ["us", "Cups"]].map(([k, l]) => `<button data-u="${k}" class="${unitsMode() === k ? "on" : ""}">${l}</button>`).join("")}</span>
+      <button class="btn" id="cAsk" title="Ask Claude (A)">${ic("spark", "s")}<span>Ask Claude</span></button>
+      <button class="iconbtn" id="cMore" title="More">${ic("more")}</button>
+    </div>
+    <div class="cook-tabs"><span class="seg"><button id="tStep" class="on">Step</button><button id="tIngs">Ingredients · ${checked.size}/${c.ingredients.length}</button></span></div>
+    <div class="cook-body">
+      <aside class="cook-ings"><h3>Ingredients</h3><ul class="ings" id="cIngs">${ingHTML(c.ingredients, checked, false)}</ul></aside>
+      ${finished ? `<section class="cook-step finished">
+          <div class="done-art">Enjoy!</div>
+          <p style="color:var(--muted);font-size:17px;max-width:480px">That's every step of ${esc(c.recipe_name)}. Anything to remember for next time?</p>
+          <textarea class="in" id="cNote" rows="3" style="width:min(520px,100%);font-size:16px" placeholder="Needed 5 more minutes; less salt next time…"></textarea>
+          <label class="toggle on" id="cToRecipe" style="margin:12px 0" role="switch" aria-checked="true" tabindex="0"><i></i>Add the note to the recipe</label>
+        </section>`
+      : `<section class="cook-step" aria-live="polite"><div class="k">Step ${idx + 1}</div><div class="big">${stepHTML(c.steps[idx])}</div></section>`}
+      <aside class="cook-next"><h3>All steps</h3>${c.steps.map((s, i) => `<div class="nstep ${s.done ? "done" : ""} ${i === idx ? "cur" : ""}" data-i="${i}"><span class="n">${i + 1}</span><span>${esc(s.text)}</span></div>`).join("")}</aside>
+    </div>
+    <div class="cook-bottom">
+      <button class="btn big" id="cBack" ${idx === 0 ? "disabled" : ""}>${ic("left")} Back</button>
+      <span class="grow"></span>
+      ${finished ? `<button class="btn big herb" id="cFinish">${ic("check")} Finish cooking</button>`
+                 : `<button class="btn big herb" id="cNext">${ic("check")} ${idx === n - 1 ? "Last step done" : "Done · next"} <kbd style="border-color:rgba(255,255,255,.5)">Space</kbd></button>`}
+    </div>`;
+  $("#cClose").onclick = closeCook;
+  $("#cAsk").onclick = () => toggleChat(true);
+  $$("#cUnits button").forEach((b) => (b.onclick = () => setUnits(b.dataset.u)));
+  $("#cMore").onclick = (e) => popover(e.currentTarget, [
+    { icon: "undo", label: "Start over", run: async () => { for (let i = 0; i < n; i++) if (c.steps[i].done) await cookPost({ step: i, done: false }); S.cookIdx = 0; await reloadCook(); } },
+    { icon: "book", label: "Open the recipe", run: () => closeCook() },
+    "-",
+    { icon: "trash", label: "Stop cooking (forget progress)", danger: true, run: async () => { await cookPost({ discard: true }); toast("Stopped cooking"); closeCook(); refresh(); } },
+  ]);
+  $("#tStep").onclick = () => { el.classList.remove("show-ings"); $("#tStep").classList.add("on"); $("#tIngs").classList.remove("on"); };
+  $("#tIngs").onclick = () => { el.classList.add("show-ings"); $("#tIngs").classList.add("on"); $("#tStep").classList.remove("on"); };
+  if (el.classList.contains("show-ings")) { $("#tIngs").classList.add("on"); $("#tStep").classList.remove("on"); }
+  $$("#cIngs .ing").forEach((li) => (li.onclick = () => {
+    const i = Number(li.dataset.i);
+    checked.has(i) ? checked.delete(i) : checked.add(i);
+    c.checked = [...checked];
+    li.classList.toggle("got");
+    $("#tIngs").textContent = `Ingredients · ${checked.size}/${c.ingredients.length}`;
+    cookPost({ checked: c.checked }, false);
+  }));
+  $$(".nstep").forEach((d) => (d.onclick = () => { S.cookIdx = Number(d.dataset.i); renderCook(); }));
+  $("#cBack").onclick = cookBack;
+  if ($("#cNext")) $("#cNext").onclick = cookNext;
+  if ($("#cFinish")) $("#cFinish").onclick = cookFinish;
+  const tr = $("#cToRecipe");
+  if (tr) tr.onclick = () => { tr.classList.toggle("on"); tr.setAttribute("aria-checked", tr.classList.contains("on")); };
+  bindTimerChips(el, c.recipe_name);
+}
+
+async function cookPost(body, rerender = true) {
+  try {
+    const r = await api(`/api/cook/${encodeURIComponent(S.cook.id)}`, { body: { ...body, units: unitsMode() } });
+    if (rerender && r.steps) { S.cook = r; }
+    return r;
+  } catch (e) { fail(e); }
+}
+async function cookNext() {
+  const c = S.cook, i = S.cookIdx;
+  if (i >= c.steps.length) return;
+  c.steps[i].done = true;
+  const nextUndone = c.steps.findIndex((s, j) => j > i && !s.done);
+  const anyUndone = c.steps.findIndex((s) => !s.done);
+  S.cookIdx = nextUndone !== -1 ? nextUndone : anyUndone !== -1 ? anyUndone : c.steps.length;
+  renderCook();
+  await cookPost({ step: i, done: true });
+}
+async function cookBack() {
+  const c = S.cook;
+  if (S.cookIdx <= 0) return;
+  S.cookIdx -= 1;
+  const i = S.cookIdx;
+  if (c.steps[i].done) { c.steps[i].done = false; renderCook(); await cookPost({ step: i, done: false }); }
+  else renderCook();
+}
+async function cookFinish() {
+  const c = S.cook;
+  const note = ($("#cNote")?.value || "").trim();
+  const toRecipe = $("#cToRecipe")?.classList.contains("on");
+  await cookPost({ note: note || undefined, finish: true });
+  if (note && toRecipe) {
+    try {
+      const v = await api(`/api/recipes/${encodeURIComponent(c.recipe_id)}?units=as-written`);
+      const r = v.recipe;
+      const stamp = new Date().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+      await api(`/api/recipes/${encodeURIComponent(r.id)}`, { method: "PUT", body: { ...r, notes: (r.notes ? r.notes + "\n\n" : "") + `${stamp}: ${note}` } });
+    } catch (e) { fail(e); }
+  }
+  toast(note && toRecipe ? "Nicely done — your note is on the recipe" : "Nicely done!");
+  closeCook();
+  refresh();
+}
+
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && "wakeLock" in navigator) { wakeLock = await navigator.wakeLock.request("screen"); }
+    else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch { /* not allowed (e.g. plain http on a phone) */ }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.cook) keepAwake(true); });
+
+/* =============================================================== timers */
+let timers = store.get("cb-timers", []);
+let audio = null, ringLoop = null;
+function saveTimers() { store.set("cb-timers", timers); }
+function bindTimerChips(root, recipeName) {
+  $$(".tchip", root).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    startTimer(Number(b.dataset.sec), b.dataset.label, recipeName);
+  }));
+}
+function startTimer(sec, label, sub) {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* no audio */ }
+  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+  timers.push({ id: Date.now() + Math.random(), label, sub, total: sec, end: Date.now() + sec * 1000, paused: null, ringing: false });
+  saveTimers();
+  renderTimers();
+  toast(`Timer started · ${label}`);
+}
+function fmtClock(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
+}
+function beep() {
+  if (!audio) return;
+  const t0 = audio.currentTime;
+  [0, 0.22, 0.44].forEach((d) => {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = "sine"; o.frequency.value = 880 + d * 300;
+    g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.18);
+    o.connect(g).connect(audio.destination); o.start(t0 + d); o.stop(t0 + d + 0.2);
+  });
+}
+function renderTimers() {
+  const box = $("#timers");
+  const now = Date.now();
+  let anyRing = false;
+  for (const t of timers) {
+    if (!t.paused && !t.ringing && now >= t.end) {
+      t.ringing = true; saveTimers();
+      try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 300]); } catch { /* */ }
+      if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
+        try { new Notification(`${t.label} — time's up`, { body: t.sub || "Cookbook timer", icon: "/static/icon.svg" }); } catch { /* */ }
+      }
+    }
+    anyRing ||= t.ringing;
+  }
+  const sig = timers.map((t) => `${t.id}:${t.ringing}:${t.paused != null}`).join("|");
+  if (sig === box.dataset.sig) {
+    for (const t of timers) {
+      const el = box.querySelector(`[data-id="${t.id}"] .clock`);
+      if (el && !t.ringing) el.textContent = fmtClock(t.paused != null ? t.paused : t.end - now);
+    }
+  } else {
+  box.dataset.sig = sig;
+  box.innerHTML = timers.map((t) => {
+    const left = t.paused != null ? t.paused : t.end - now;
+    return `<div class="timer ${t.ringing ? "ring" : ""} ${t.paused != null ? "paused" : ""}" data-id="${t.id}">
+      ${ic(t.ringing ? "flame" : "timer")}
+      <div class="grow"><div class="clock">${t.ringing ? "Time's up" : fmtClock(left)}</div><div class="lb">${esc(t.label)}${t.sub ? " · " + esc(t.sub) : ""}</div></div>
+      ${t.ringing ? "" : `<button class="tp" title="${t.paused != null ? "Resume" : "Pause"}">${ic(t.paused != null ? "play" : "pause", "s")}</button>`}
+      <button class="tx" title="${t.ringing ? "Stop" : "Cancel"}">${ic(t.ringing ? "check" : "x", "s")}</button></div>`;
+  }).join("");
+  $$(".timer", box).forEach((el) => {
+    const t = timers.find((x) => String(x.id) === el.dataset.id);
+    $(".tx", el).onclick = () => { timers = timers.filter((x) => x !== t); saveTimers(); renderTimers(); };
+    const tp = $(".tp", el);
+    if (tp) tp.onclick = () => { if (t.paused != null) { t.end = Date.now() + t.paused; t.paused = null; } else { t.paused = t.end - Date.now(); } saveTimers(); renderTimers(); };
+  });
+  }
+  if (anyRing && !ringLoop) { beep(); ringLoop = setInterval(beep, 1400); }
+  if (!anyRing && ringLoop) { clearInterval(ringLoop); ringLoop = null; }
+}
+setInterval(() => { if (timers.length) renderTimers(); }, 500);
+
+/* ================================================================= chat */
+const C = {
+  session: store.get("cb-chat-session", null),
+  msgs: store.get("cb-chat-msgs", []),
+  running: null,      // {runId, controller}
+};
+function saveChat() { store.set("cb-chat-session", C.session); store.set("cb-chat-msgs", C.msgs.slice(-60)); }
+
+function chatContext() {
+  const r = S.route;
+  if (S.cook) return { recipe_id: S.cook.recipe_id, cooking: S.cook.id, factor: S.cook.scale.factor, units: unitsMode(), label: `Cooking <b>${esc(S.cook.recipe_name)}</b> · step ${Math.min(S.cookIdx + 1, S.cook.steps.length)}` };
+  if (r.book && r.name === "book" && S.book) return { book_id: S.book.id, units: unitsMode(), label: `Writing <b>${esc(S.book.title)}</b>` };
+  if (r.book && (r.name === "recipe" || r.name === "edit") && (S.view || S.edit)) {
+    const nm = S.view ? S.view.recipe.name : S.edit.data.name, bt = S.view ? S.view.book.title : S.edit.bookTitle;
+    return { book_id: r.book, recipe_id: r.id, units: unitsMode(), label: `<b>${esc(nm)}</b> in the book <b>${esc(bt || "")}</b>` };
+  }
+  if ((r.name === "recipe") && S.view) return { recipe_id: S.view.recipe.id, factor: S.view.factor, units: unitsMode(), label: `Looking at <b>${esc(S.view.recipe.name)}</b>${Math.abs(S.view.factor - 1) > 1e-6 ? ` ×${num(S.view.factor)}` : ""}` };
+  if (r.name === "edit" && S.edit) return { recipe_id: S.edit.id, units: unitsMode(), label: `Editing <b>${esc(S.edit.data.name)}</b>` };
+  return { units: unitsMode(), label: "Your whole cookbook" };
+}
+
+function suggestions() {
+  const ctx = chatContext();
+  if (ctx.book_id && ctx.recipe_id) return ["Edit this recipe to the house style and mark it edited", "Write a headnote for this recipe", "Make the method clearer for a first-time cook", "What's different from my family recipe?"];
+  if (ctx.book_id) return ["Check the whole book against the house style and list what to fix", "Write headnotes for recipes that don't have one", "Suggest a better chapter order", "Draft the book's introduction"];
+  if (S.cook) return ["How do I know when it's ready?", "I'm missing one ingredient — what can I use instead?", "Something went wrong, help me rescue it"];
+  if (ctx.recipe_id) return ["Convert this recipe to cups and spoons, and save it", "Make a vegetarian version as a new recipe", "Adjust this recipe for my altitude", "What can I use instead of one of the ingredients?"];
+  return ["What can I make with eggs, flour and milk?", "Add my favourite banana bread: 3 ripe bananas, 250 g flour…", "Which recipes are good for a beginner?", "Plan three dinners from my cookbook"];
+}
+
+function renderChat() {
+  const d = S.data;
+  const el = $("#chat");
+  if (!d) return;
+  if (!d.claude) {
+    el.innerHTML = `<div class="chat-head"><span class="spark">${ic("spark")}</span><div class="grow"><div class="t">Ask Claude</div></div><button class="iconbtn" id="chClose" title="Close">${ic("x")}</button></div>
+      <div class="chat-off"><h3>Claude Code isn't installed here</h3><p>The chat uses Claude Code on this computer, with your recipes connected. Install it from <a href="https://claude.com/claude-code" target="_blank" rel="noopener">claude.com/claude-code</a>, sign in once with <code>claude</code> in a terminal, then reload this page.</p><p>Everything else in the Cookbook works without it.</p></div>`;
+    $("#chClose").onclick = () => toggleChat(false);
+    return;
+  }
+  el.innerHTML = `
+    <div class="chat-head"><span class="spark">${ic("spark")}</span>
+      <div class="grow"><div class="t">Ask Claude</div><div class="s">Reads and changes your recipes · every change can be undone</div></div>
+      <button class="iconbtn" id="chNew" title="New conversation">${ic("plus")}</button>
+      <button class="iconbtn" id="chClose" title="Close (A)">${ic("x")}</button></div>
+    <div class="ctx" id="chCtx"></div>
+    <div class="msgs" id="msgs"></div>
+    <div class="composer"><div class="box">
+      <textarea id="chIn" rows="1" placeholder="Ask, or ask for a change…" aria-label="Message to Claude"></textarea>
+      <button class="send" id="chSend" title="Send (Enter)">${ic("send")}</button></div>
+      <div class="meta"><span>Enter to send · Shift+Enter for a new line</span><span id="chModel">${esc((d.models[d.settings.model] || d.settings.model).split(" —")[0])}</span></div></div>`;
+  $("#chClose").onclick = () => toggleChat(false);
+  $("#chNew").onclick = () => { if (C.running) return; C.session = null; C.msgs = []; saveChat(); renderMsgs(); $("#chIn").focus(); };
+  const inp = $("#chIn");
+  autosize(inp);
+  inp.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } if (e.key === "Escape") inp.blur(); };
+  inp.oninput = () => updateSend();
+  $("#chSend").onclick = () => (C.running ? stopChat() : sendChat());
+  renderChatContext();
+  renderMsgs();
+}
+function renderChatContext() { const c = $("#chCtx"); if (c) c.innerHTML = `${ic("book", "s")}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${chatContext().label}</span>`; if ($("#msgs") && !C.msgs.length) renderMsgs(); }
+function updateSend() {
+  const b = $("#chSend");
+  if (!b) return;
+  b.classList.toggle("stop", !!C.running);
+  b.innerHTML = ic(C.running ? "stop" : "send");
+  b.title = C.running ? "Stop" : "Send (Enter)";
+  b.disabled = !C.running && !$("#chIn").value.trim();
+}
+
+function md(src) {
+  const blocks = [];
+  src = String(src || "").replace(/```[\w-]*\n?([\s\S]*?)```/g, (_, code) => { blocks.push(`<pre><code>${esc(code)}</code></pre>`); return `\u0000${blocks.length - 1}\u0000`; });
+  const inline = (t) => esc(t)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const lines = src.split("\n");
+  let out = "", list = null, para = [], table = [];
+  const flushP = () => { if (para.length) { out += `<p>${para.map(inline).join("<br>")}</p>`; para = []; } };
+  const flushL = () => { if (list) { out += `<${list.t}>${list.items.map((x) => `<li>${inline(x)}</li>`).join("")}</${list.t}>`; list = null; } };
+  const flushT = () => {
+    if (table.length) {
+      const rows = table.filter((r) => !/^\s*\|?\s*:?-{2,}/.test(r)).map((r) => r.replace(/^\s*\||\|\s*$/g, "").split("|").map((c) => c.trim()));
+      out += `<table>${rows.map((r, i) => `<tr>${r.map((c) => (i ? `<td>${inline(c)}</td>` : `<th>${inline(c)}</th>`)).join("")}</tr>`).join("")}</table>`;
+      table = [];
+    }
+  };
+  for (const line of lines) {
+    const ul = line.match(/^\s*[-*•]\s+(.*)/), ol = line.match(/^\s*\d+[.)]\s+(.*)/), h = line.match(/^#{1,4}\s+(.*)/);
+    if (/^\s*\|.*\|\s*$/.test(line)) { flushP(); flushL(); table.push(line); continue; }
+    flushT();
+    if (h) { flushP(); flushL(); out += `<h4>${inline(h[1])}</h4>`; }
+    else if (ul || ol) { flushP(); const t = ul ? "ul" : "ol"; if (!list || list.t !== t) { flushL(); list = { t, items: [] }; } list.items.push((ul || ol)[1]); }
+    else if (!line.trim()) { flushP(); flushL(); }
+    else if (/^\u0000\d+\u0000$/.test(line.trim())) { flushP(); flushL(); out += line.trim(); }
+    else { flushL(); para.push(line); }
+  }
+  flushP(); flushL(); flushT();
+  return out.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[Number(i)]);
+}
+
+function renderMsgs() {
+  const box = $("#msgs");
+  if (!box) return;
+  if (!C.msgs.length) {
+    const ctx = chatContext();
+    box.innerHTML = `<div class="suggest"><div class="hi">${ctx.recipe_id ? "What would you like to change?" : "What's cooking?"}</div>
+      <div class="sub">Claude can read every recipe, convert and scale with the cookbook's own maths, write new recipes and edit the ones you have.</div>
+      ${suggestions().map((s, i) => `<button style="--i:${i}">${ic("spark", "s")}<span>${esc(s)}</span></button>`).join("")}</div>`;
+    $$(".suggest button", box).forEach((b) => (b.onclick = () => {
+      const t = b.textContent.trim();
+      if (t.endsWith("…")) { $("#chIn").value = t.replace(/…$/, ""); $("#chIn").focus(); updateSend(); }
+      else sendChat(t);
+    }));
+    updateSend();
+    return;
+  }
+  box.innerHTML = C.msgs.map((m, mi) => {
+    if (m.role === "user") return `<div class="msg user">${esc(m.text)}</div>`;
+    const tools = (m.tools || []).length ? `<div class="tools">${m.tools.map((t) => `<div class="tool ${t.done ? (t.ok === false ? "bad" : "done") : ""}"><span class="dot"></span>${esc(t.label)}</div>`).join("")}</div>` : "";
+    const text = m.text ? `<div class="msg bot">${md(m.text)}</div>` : "";
+    const thinking = m.pending && !m.text ? `<div class="thinking"><i></i><i></i><i></i></div>` : "";
+    const err = m.error ? `<div class="msg err">${esc(m.error)}</div>` : "";
+    const ch = m.changes ? `<div class="change ${m.changes.undone ? "undone" : ""}">${ic("check", "s")}<div class="grow">${m.changes.list.map((c) => `<div>${{ added: "Added", changed: "Changed", deleted: "Deleted" }[c.kind]} <b>${esc(c.name)}</b>${c.where ? ` <span style="color:var(--muted)">${esc(c.where)}</span>` : ""}${c.kind !== "deleted" ? ` · <a data-open="${esc(c.href || recipeHash(c.id))}">Open</a>` : ""}</div>`).join("")}</div>
+        ${m.changes.undone ? "<span>Undone</span>" : `<button class="btn small" data-undo="${mi}">${ic("undo", "s")} Undo</button>`}</div>` : "";
+    return tools + text + thinking + err + ch;
+  }).join("");
+  $$("[data-open]", box).forEach((a) => (a.onclick = () => { if (!wide()) toggleChat(false); if (S.cook) closeCookOverlay(); nav(a.dataset.open); }));
+  $$("[data-undo]", box).forEach((b) => (b.onclick = async () => {
+    const m = C.msgs[Number(b.dataset.undo)];
+    try { await api(`/api/undo/${m.changes.undo}`, { body: {} }); m.changes.undone = true; saveChat(); renderMsgs(); await refresh(); toast("Claude's change is undone"); }
+    catch (e) { fail(e); }
+  }));
+  box.scrollTop = box.scrollHeight;
+  updateSend();
+}
+
+let rafPending = false;
+function renderMsgsSoon() { if (rafPending) return; rafPending = true; requestAnimationFrame(() => { rafPending = false; renderMsgs(); }); }
+
+async function sendChat(text) {
+  const inp = $("#chIn");
+  text = (text ?? inp.value).trim();
+  if (!text || C.running) return;
+  inp.value = ""; inp.style.height = "auto";
+  C.msgs.push({ role: "user", text });
+  const bot = { role: "bot", text: "", tools: [], pending: true };
+  C.msgs.push(bot);
+  renderMsgs();
+  const ctx = chatContext();
+  const controller = new AbortController();
+  C.running = { controller };
+  updateSend();
+  try {
+    const resp = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, session: C.session, context: ctx }), signal: controller.signal });
+    if (!resp.ok) { let j = null; try { j = await resp.json(); } catch { /* */ } throw new Error((j && j.error) || `Claude couldn't answer (${resp.status})`); }
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl); buf = buf.slice(nl + 1);
+        if (line.trim()) handleChatEvent(bot, JSON.parse(line));
+      }
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") bot.error = e.message.includes("fetch") ? "Lost the connection to the Cookbook." : e.message;
+  } finally {
+    bot.pending = false;
+    C.running = null;
+    if (!bot.text && !bot.error && !bot.changes && !bot.tools.length) bot.error = "No answer came back. Try again?";
+    saveChat();
+    renderMsgs();
+  }
+}
+
+function handleChatEvent(bot, ev) {
+  switch (ev.type) {
+    case "run": if (C.running) C.running.runId = ev.id; break;
+    case "session": if (ev.id) { C.session = ev.id; saveChat(); } break;
+    case "text": bot.text += ev.delta; break;
+    case "break": if (bot.text && !bot.text.endsWith("\n\n")) bot.text += "\n\n"; break;
+    case "tool": bot.tools.push({ id: ev.id, label: ev.label }); break;
+    case "tool_done": { const t = bot.tools.find((x) => x.id === ev.id); if (t) { t.done = true; t.ok = ev.ok; } break; }
+    case "result": if (!bot.text.trim() && ev.text) bot.text = ev.text; bot.text = bot.text.trim(); if (ev.session) C.session = ev.session; break;
+    case "error": bot.error = ev.message; break;
+    case "stopped": bot.error = "Stopped."; break;
+    case "changes": bot.changes = { list: ev.changes, undo: ev.undo }; refresh(); break;
+  }
+  renderMsgsSoon();
+}
+
+async function stopChat() {
+  if (!C.running) return;
+  if (C.running.runId) { try { await api(`/api/chat/${C.running.runId}/stop`, { body: {} }); } catch { /* */ } }
+  else C.running.controller.abort();
+}
+
+function toggleChat(open) {
+  const isOpen = !shell.classList.contains("chat-closed");
+  open = open ?? !isOpen;
+  shell.classList.toggle("chat-closed", !open);
+  if (wide()) { S.chatOpen = open; store.set("cb-chat-open", open); }
+  if (open) { renderChatContext(); setTimeout(() => $("#chIn") && $("#chIn").focus(), 60); }
+}
+
+
+/* ================================================================ books */
+let dragBook = null;
+const STATUS_LABEL = { draft: "Draft", edited: "Edited", ready: "Ready" };
+
+async function loadBook({ keepScroll = false } = {}) {
+  const top = $("#main").scrollTop;
+  try { S.book = await api(`/api/books/${encodeURIComponent(S.route.book)}`); }
+  catch (e) {
+    S.book = null;
+    $("#main").innerHTML = `<div class="page"><div class="empty"><div class="art">${ic("book")}</div><h2>This book isn't here any more</h2><p>${esc(e.message)}</p><div class="row"><a class="btn primary" href="#/">Back</a></div></div></div>`;
+    return;
+  }
+  renderBook();
+  renderChatContext();
+  if (keepScroll) $("#main").scrollTop = top;
+}
+
+function bookCounts(b) {
+  const c = { draft: 0, edited: 0, ready: 0 };
+  b.chapters.forEach((ch) => ch.recipes.forEach((r) => (c[r.status] = (c[r.status] || 0) + 1)));
+  return c;
+}
+
+function renderBook() {
+  const b = S.book;
+  const c = bookCounts(b);
+  const n = c.draft + c.edited + c.ready;
+  const st = b.style;
+  $("#main").innerHTML = `<article class="recipe bookpage">
+    <div class="crumbs"><a class="btn small ghost back" href="#/">${ic("left", "s")} Books</a>
+      <span class="chip">${ic("book", "s")} Book</span></div>
+    <input class="r-title-in" id="bTitle" value="${esc(b.title)}" placeholder="Book title" aria-label="Book title">
+    <div class="fields">
+      <label class="field" style="flex:2;min-width:220px"><span>Subtitle</span><input class="in" id="bSub" value="${esc(b.subtitle)}" placeholder="Everyday bread at 2850 m"></label>
+      <label class="field" style="flex:1;min-width:160px"><span>Author</span><input class="in" id="bAuthor" value="${esc(b.author)}" placeholder="Your name"></label>
+    </div>
+    <div class="r-actions">
+      <button class="btn primary" id="bExport">${ic("download", "s")} Export · PDF, Markdown, package</button>
+      <button class="btn" id="bStyle">${ic("note", "s")} House style</button>
+      <button class="btn" id="bAsk">${ic("spark", "s")} Ask Claude <kbd>A</kbd></button>
+      <span class="grow"></span><span id="bSave" class="savestate"></span>
+      <button class="iconbtn" id="bMore" title="More">${ic("more")}</button>
+    </div>
+    <div class="bookstats">
+      <div class="stackbar">${n ? `<i class="ready" style="flex:${c.ready}"></i><i class="edited" style="flex:${c.edited}"></i><i class="draft" style="flex:${c.draft}"></i>` : "<i class=draft style='flex:1'></i>"}</div>
+      <div class="legend"><span><b class="dot ready"></b>${c.ready} ready</span><span><b class="dot edited"></b>${c.edited} edited</span><span><b class="dot draft"></b>${c.draft} draft</span>
+        <span class="style-sum">${ic("scale", "s")} ${esc(S.data.unit_styles[st.units] || st.units)} · ${{ c: "°C", f: "°F", "c+f": "°C (°F)" }[st.temperature] || ""}${st.guidelines ? " · publisher's guidelines set" : ""}</span></div>
+    </div>
+    <label class="field" style="margin:18px 0 6px"><span>Introduction</span>
+      <textarea class="in intro-in" id="bIntro" rows="3" placeholder="The first pages of the book: why these recipes, who they're for…">${esc(b.intro)}</textarea></label>
+    <div id="chapters">${b.chapters.map((ch, ci) => `
+      <section class="chapter-card" data-ci="${ci}">
+        <div class="ch-head"><span class="ch-n">${ci + 1}</span>
+          <input class="in ch-title" value="${esc(ch.title)}" aria-label="Chapter title">
+          <span class="hint">${ch.recipes.length} recipe${ch.recipes.length === 1 ? "" : "s"}</span>
+          <button class="iconbtn ch-up" title="Move chapter up" ${ci === 0 ? "disabled" : ""}>${ic("send", "s")}</button>
+          <button class="iconbtn ch-del" title="Delete chapter">${ic("trash", "s")}</button></div>
+        <div class="ch-rows">${ch.recipes.map((r, ri) => `
+          <div class="brow" draggable="true" data-ci="${ci}" data-ri="${ri}" data-id="${esc(r.id)}">
+            <span class="grip">${ic("grip", "s")}</span>${tile(r.name)}
+            <a class="grow" href="${bookRecipeHash(b.id, r.id)}"><div class="rname">${esc(r.name)}</div>
+              <div class="rmeta">${r.headnote ? "" : '<span class="warn">no headnote</span> · '}${r.n_ingredients} ingredients · ${r.n_steps} steps${r.origin_changed ? ' · <span class="warn">family recipe changed</span>' : ""}</div></a>
+            <button class="pill st-${r.status}" data-id="${esc(r.id)}" title="Click to change">${STATUS_LABEL[r.status] || r.status}</button>
+            <button class="iconbtn x" data-id="${esc(r.id)}" title="Remove from the book">${ic("x", "s")}</button>
+          </div>`).join("") || `<div class="ch-empty">Drag recipes here, or add some.</div>`}</div>
+        <button class="btn small ch-add">${ic("plus", "s")} Add recipes</button>
+      </section>`).join("")}</div>
+    <button class="btn" id="addChapter" style="margin-top:12px">${ic("plus", "s")} Add chapter</button>
+  </article>`;
+
+  const save = debounce(async (patch) => {
+    $("#bSave").innerHTML = `${ic("timer", "s")} Saving…`;
+    try { S.book = await api(`/api/books/${encodeURIComponent(b.id)}`, { method: "PUT", body: patch }); $("#bSave").innerHTML = `${ic("check", "s")} Saved`; $("#bSave").className = "savestate ok"; refresh(); }
+    catch (e) { $("#bSave").innerHTML = "Couldn't save"; $("#bSave").className = "savestate bad"; fail(e); }
+  }, 600);
+  const meta = () => ({ title: $("#bTitle").value, subtitle: $("#bSub").value, author: $("#bAuthor").value, intro: $("#bIntro").value });
+  ["#bTitle", "#bSub", "#bAuthor", "#bIntro"].forEach((id) => ($(id).oninput = () => save(meta())));
+  autosize($("#bIntro"));
+  const chaptersPatch = () => S.book.chapters.map((ch) => ({ title: ch.title, intro: ch.intro || "", recipes: ch.recipes.map((r) => r.id) }));
+  const saveChapters = async () => { try { S.book = await api(`/api/books/${encodeURIComponent(b.id)}`, { method: "PUT", body: { chapters: chaptersPatch() } }); renderBook(); refresh(); } catch (e) { fail(e); } };
+  $$(".chapter-card").forEach((card) => {
+    const ci = Number(card.dataset.ci);
+    $(".ch-title", card).oninput = (e) => { S.book.chapters[ci].title = e.target.value; save({ chapters: chaptersPatch() }); };
+    $(".ch-up", card).onclick = () => { const a = S.book.chapters; [a[ci - 1], a[ci]] = [a[ci], a[ci - 1]]; saveChapters(); };
+    $(".ch-del", card).onclick = () => {
+      const ch = S.book.chapters[ci];
+      if (ch.recipes.length && S.book.chapters.length === 1) return toast("A book needs at least one chapter", { bad: true });
+      const target = S.book.chapters[ci === 0 ? 1 : ci - 1];
+      if (target) target.recipes.push(...ch.recipes);
+      S.book.chapters.splice(ci, 1);
+      saveChapters();
+      toast(ch.recipes.length ? `Deleted “${ch.title}” — its recipes moved to “${target.title}”` : `Deleted “${ch.title}”`);
+    };
+    $(".ch-add", card).onclick = () => openAddRecipesToBook(ci);
+    card.ondragover = (e) => { if (!dragBook) return; e.preventDefault(); card.classList.add("dropping"); };
+    card.ondragleave = () => card.classList.remove("dropping");
+    card.ondrop = (e) => {
+      e.preventDefault(); card.classList.remove("dropping");
+      if (!dragBook) return;
+      const over = e.target.closest(".brow");
+      const from = S.book.chapters[dragBook.ci];
+      const [row] = from.recipes.splice(dragBook.ri, 1);
+      const to = S.book.chapters[ci];
+      let at = over ? Number(over.dataset.ri) : to.recipes.length;
+      if (over && dragBook.ci === ci && dragBook.ri < at) at -= 0;
+      to.recipes.splice(at, 0, row);
+      dragBook = null;
+      saveChapters();
+    };
+  });
+  $$(".brow").forEach((row) => {
+    row.ondragstart = (e) => { dragBook = { ci: Number(row.dataset.ci), ri: Number(row.dataset.ri) }; row.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", row.dataset.id); };
+    row.ondragend = () => { row.classList.remove("dragging"); setTimeout(() => (dragBook = null), 50); };
+  });
+  $$(".brow .pill").forEach((pl) => (pl.onclick = () => { const order = ["draft", "edited", "ready"]; const cur = order.indexOf(pl.textContent.trim().toLowerCase()); setBookStatus(b.id, pl.dataset.id, order[(cur + 1) % 3]); }));
+  $$(".brow .x").forEach((x) => (x.onclick = () => { const r = S.book.chapters.flatMap((c) => c.recipes).find((r) => r.id === x.dataset.id); removeFromBook(b.id, r); }));
+  $("#addChapter").onclick = () => { S.book.chapters.push({ title: `Chapter ${S.book.chapters.length + 1}`, intro: "", recipes: [] }); saveChapters().then(() => { const t = $$(".ch-title").pop(); if (t) { t.focus(); t.select(); } }); };
+  $("#bExport").onclick = () => openExport({ book: b });
+  $("#bStyle").onclick = () => openHouseStyle(b);
+  $("#bAsk").onclick = () => toggleChat(true);
+  $("#bMore").onclick = (e) => popover(e.currentTarget, [
+    { icon: "plus", label: "Add recipes…", run: () => openAddRecipesToBook(S.book.chapters.length - 1) },
+    { icon: "note", label: "House style…", run: () => openHouseStyle(S.book) },
+    "-",
+    { icon: "trash", label: "Delete this book", danger: true, run: async () => {
+      try { const res = await api(`/api/books/${encodeURIComponent(b.id)}`, { method: "DELETE" }); await refresh(); nav("#/"); toast(`Deleted the book “${b.title}” — your recipes are untouched`, { action: "Undo", ms: 10000, onAction: () => undoToken(res.undo, () => nav(bookHash(b.id))) }); } catch (e) { fail(e); }
+    } },
+  ]);
+}
+
+async function setBookStatus(bid, rid, status) {
+  try {
+    await api(`/api/books/${encodeURIComponent(bid)}/recipes/${encodeURIComponent(rid)}`, { method: "PUT", body: { status } });
+    toast(status === "ready" ? "Marked ready for the publisher" : `Marked ${status}`);
+    if (S.route.name === "book") await loadBook({ keepScroll: true }); else await loadRecipe({ keepScroll: true });
+    refresh();
+  } catch (e) { fail(e); }
+}
+
+async function removeFromBook(bid, r) {
+  try {
+    const res = await api(`/api/books/${encodeURIComponent(bid)}/recipes/${encodeURIComponent(r.id)}`, { method: "DELETE" });
+    if (S.route.name !== "book") nav(bookHash(bid)); else await loadBook({ keepScroll: true });
+    refresh();
+    toast(`Took “${r.name}” out of the book (your family recipe stays)`, { action: "Undo", ms: 10000, onAction: () => undoToken(res.undo, () => (S.route.name === "book" ? loadBook({ keepScroll: true }) : null)) });
+  } catch (e) { fail(e); }
+}
+
+function openNewBook() {
+  openDialog(`<div class="dlg-h"><h2>Start a book</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
+    <div class="dlg-b"><p class="hint">A book gathers your recipes into chapters. Each recipe you add becomes the book's own copy, so you can edit it for the publisher (house style, headnotes) without changing the family version.</p>
+      <label class="field"><span>Title</span><input class="in" id="nbTitle" placeholder="Bread at Altitude"></label>
+      <div class="fields" style="margin-top:10px"><label class="field" style="flex:2"><span>Subtitle</span><input class="in" id="nbSub"></label>
+      <label class="field" style="flex:1"><span>Author</span><input class="in" id="nbAuthor"></label></div>
+      <label class="field" style="margin-top:10px"><span>Chapters · one per line (you can change them later)</span><textarea class="in" id="nbCh" rows="3">Breakfast\nMains\nBaking</textarea></label></div>
+    <div class="dlg-f"><button class="btn" data-close>Cancel</button><button class="btn primary" id="nbGo">${ic("book", "s")} Create book</button></div>`, () => {
+    $("#nbTitle").focus();
+    $("#nbGo").onclick = async () => {
+      try {
+        const b = await api("/api/books", { body: { title: $("#nbTitle").value, subtitle: $("#nbSub").value, author: $("#nbAuthor").value, chapters: $("#nbCh").value.split("\n").map((x) => x.trim()).filter(Boolean) } });
+        dlg.close(); await refresh(); S.side = "books"; store.set("cb-side", "books"); renderSide(); nav(bookHash(b.id));
+        toast("Book created — now add recipes to its chapters");
+      } catch (e) { fail(e); }
+    };
+  });
+}
+
+function openAddRecipesToBook(ci) {
+  const b = S.book;
+  const inBook = new Set(b.chapters.flatMap((c) => c.recipes.map((r) => r.id)));
+  const all = S.data.recipes.filter((r) => !inBook.has(r.id));
+  const chosen = new Set();
+  const list = (q = "") => all.filter((r) => !q || r.search.includes(q.toLowerCase())).map((r) => `
+    <label class="pickrow">${tile(r.name)}<div class="grow"><div class="rname">${esc(r.name)}</div><div class="rmeta">${esc(r.tags.join(", "))}</div></div>
+    <input type="checkbox" data-id="${esc(r.id)}" ${chosen.has(r.id) ? "checked" : ""}></label>`).join("") || `<p class="hint">${all.length ? "Nothing matches." : "Every recipe is already in this book."}</p>`;
+  openDialog(`<div class="dlg-h"><h2>Add recipes</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
+    <div class="dlg-b"><div class="fields"><label class="field" style="flex:1"><span>To the chapter</span><select class="in" id="arCh">${b.chapters.map((c, i) => `<option value="${i}" ${i === ci ? "selected" : ""}>${esc(c.title)}</option>`).join("")}</select></label></div>
+      <input class="in" id="arQ" placeholder="Search your recipes" style="width:100%;margin:10px 0">
+      <div class="picklist" id="arList">${list()}</div></div>
+    <div class="dlg-f"><span class="grow" id="arN">The book gets its own copy of each.</span><button class="btn" data-close>Cancel</button><button class="btn primary" id="arGo" disabled>Add</button></div>`, () => {
+    const bindChecks = () => $$("#arList input").forEach((c) => (c.onchange = () => { c.checked ? chosen.add(c.dataset.id) : chosen.delete(c.dataset.id); $("#arGo").disabled = !chosen.size; $("#arGo").textContent = chosen.size ? `Add ${chosen.size}` : "Add"; }));
+    bindChecks();
+    $("#arQ").oninput = (e) => { $("#arList").innerHTML = list(e.target.value); bindChecks(); };
+    $("#arGo").onclick = async () => {
+      try {
+        const res = await api(`/api/books/${encodeURIComponent(b.id)}/recipes`, { body: { recipe_ids: [...chosen], chapter: Number($("#arCh").value) } });
+        dlg.close(); await loadBook({ keepScroll: true }); refresh();
+        toast(`Added ${res.added.length} recipe${res.added.length === 1 ? "" : "s"} to the book`);
+      } catch (e) { fail(e); }
+    };
+  });
+}
+
+function openAddToBook(ids) {
+  const books = S.data.books;
+  if (!books.length) return openNewBook();
+  openDialog(`<div class="dlg-h"><h2>Add to a book</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
+    <div class="dlg-b"><div class="picklist">${books.map((b) => `<button class="pickrow" data-id="${esc(b.id)}"><span class="tile booktile">${ic("book")}</span><div class="grow" style="text-align:left"><div class="rname">${esc(b.title)}</div><div class="rmeta">${b.n_recipes} recipes</div></div>${ic("right", "s")}</button>`).join("")}</div></div>
+    <div class="dlg-f"><button class="btn" id="atNew">${ic("plus", "s")} New book</button><span class="grow"></span><button class="btn" data-close>Cancel</button></div>`, () => {
+    $("#atNew").onclick = () => { dlg.close(); openNewBook(); };
+    $$(".pickrow").forEach((b) => (b.onclick = async () => {
+      try {
+        const res = await api(`/api/books/${encodeURIComponent(b.dataset.id)}/recipes`, { body: { recipe_ids: ids } });
+        dlg.close(); refresh();
+        if (res.added.length) toast("Added to the book", { action: "Open the book", onAction: () => nav(bookHash(b.dataset.id)) });
+        else toast("It's already in that book");
+      } catch (e) { fail(e); }
+    }));
+  });
+}
+
+function openHouseStyle(b) {
+  const st = b.style;
+  openDialog(`<div class="dlg-h"><h2>House style</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
+    <div class="dlg-b"><p class="hint">How “${esc(b.title)}” prints. The export converts amounts and oven temperatures for you; Claude follows the guidelines when it edits.</p>
+      <div class="setrow"><div class="grow"><div class="t">Amounts</div></div><select class="in" id="hsUnits">${Object.entries(S.data.unit_styles).map(([k, l]) => `<option value="${k}" ${st.units === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+      <div class="setrow"><div class="grow"><div class="t">Oven temperatures</div></div><span class="seg" id="hsTemp">${[["c", "°C"], ["f", "°F"], ["c+f", "°C (°F)"]].map(([k, l]) => `<button data-t="${k}" class="${st.temperature === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
+      <label class="field" style="margin-top:12px"><span>Publisher's guidelines</span><textarea class="in" id="hsG" rows="7" style="width:100%" placeholder="Paste the publisher's style sheet: voice, ingredient order, how to write times, spelling (UK/US), what a headnote should say…">${esc(st.guidelines || "")}</textarea></label></div>
+    <div class="dlg-f"><button class="btn" data-close>Cancel</button><button class="btn primary" id="hsGo">Save house style</button></div>`, () => {
+    let temp = st.temperature;
+    $$("#hsTemp button").forEach((x) => (x.onclick = () => { temp = x.dataset.t; $$("#hsTemp button").forEach((y) => y.classList.toggle("on", y === x)); }));
+    $("#hsGo").onclick = async () => {
+      try { S.book = await api(`/api/books/${encodeURIComponent(b.id)}`, { method: "PUT", body: { style: { units: $("#hsUnits").value, temperature: temp, guidelines: $("#hsG").value } } }); dlg.close(); if (S.route.name === "book") renderBook(); toast("House style saved"); }
+      catch (e) { fail(e); }
+    };
+  });
+}
+
+function download(url) {
+  const a = document.createElement("a");
+  a.href = url; a.download = ""; document.body.append(a); a.click(); a.remove();
+}
+
+function openExport({ book }) {
+  const filt = filtered();
+  const scopes = book ? [] : [["all", `All ${S.data.recipes.length} recipes`], ...(S.tag || S.q ? [["shown", `The ${filt.length} shown now${S.tag ? ` (tag “${S.tag}”)` : ""}`]] : [])];
+  let scope = scopes.length > 1 ? "shown" : "all";
+  const q = () => {
+    if (book) return `book=${encodeURIComponent(book.id)}`;
+    const p = new URLSearchParams({ units: $("#exUnits") ? $("#exUnits").value : "as-written" });
+    if (scope === "shown") p.set("ids", filt.map((r) => r.id).join(","));
+    if ($("#exTitle") && $("#exTitle").value) p.set("title", $("#exTitle").value);
+    return p.toString();
+  };
+  openDialog(`<div class="dlg-h"><h2>${book ? `Export “${esc(book.title)}”` : "Export or share recipes"}</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
+    <div class="dlg-b">
+      ${book ? `<p class="hint">Uses the book's house style. Draft recipes are included too; the counts are on the book page.</p>` : `
+        <span class="seg" id="exScope" style="margin-bottom:10px">${scopes.map(([k, l]) => `<button data-s="${k}" class="${k === scope ? "on" : ""}">${esc(l)}</button>`).join("")}</span>
+        <div class="fields"><label class="field" style="flex:1"><span>Title</span><input class="in" id="exTitle" placeholder="My recipes" value="${S.tag ? esc(S.tag[0].toUpperCase() + S.tag.slice(1)) : ""}"></label>
+        <label class="field"><span>Amounts</span><select class="in" id="exUnits">${Object.entries(S.data.unit_styles).map(([k, l]) => `<option value="${k}" ${k === unitsMode() ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div>`}
+      <div class="formats">
+        <button class="fmt" id="exPdf"><span class="fi pdf">${ic("book")}</span><div><b>PDF</b><span>Print-ready pages with a cover and contents. Opens a preview; choose “Save as PDF”.</span></div>
+          <select class="in" id="exPage" title="Page size" onclick="event.stopPropagation()"><option value="A5">A5</option><option value="6x9">6×9 in</option><option value="A4">A4</option><option value="letter">Letter</option></select></button>
+        <button class="fmt" id="exMd"><span class="fi md">${ic("note")}</span><div><b>Markdown (.md)</b><span>The manuscript as plain text: edit it in any editor, or send it to an editor or publisher.</span></div></button>
+        <button class="fmt" id="exPkg"><span class="fi pkg">${ic("import")}</span><div><b>Cookbook file (.cookbook.zip)</b><span>Share with someone who uses recipe-mcp: they import it and get every recipe${book ? ", and the book" : ""}.</span></div></button>
+      </div></div>
+    <div class="dlg-f"><button class="btn" data-close>Close</button></div>`, () => {
+    $$("#exScope button").forEach((b) => (b.onclick = () => { scope = b.dataset.s; $$("#exScope button").forEach((x) => x.classList.toggle("on", x === b)); }));
+    $("#exPdf").onclick = () => { window.open(`/print?${q()}&page=${$("#exPage").value}`, "_blank"); };
+    $("#exMd").onclick = () => { download(`/export/md?${q()}`); toast("Markdown downloaded"); };
+    $("#exPkg").onclick = () => { download(`/export/package?${q()}`); toast("Cookbook file downloaded — send it to anyone with recipe-mcp"); };
+  });
+}
+
+async function previewPackage(file, statusEl, done) {
+  statusEl.innerHTML = `<div class="busy"><span class="spinner"></span>Reading ${esc(file.name)}…</div>`;
+  let pv;
+  try {
+    const r = await fetch("/api/package/preview", { method: "POST", body: file });
+    pv = await r.json();
+    if (!r.ok) throw new Error(pv.error || "Couldn't read that file");
+  } catch (e) { statusEl.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; return; }
+  const clashes = pv.recipes.filter((r) => r.exists);
+  statusEl.innerHTML = `
+    <div class="pkg-sum"><b>${esc(pv.title || file.name)}</b> · ${pv.recipes.length} recipe${pv.recipes.length === 1 ? "" : "s"}${pv.book ? ` · the book “${esc(pv.book.title)}” (${pv.book.n_recipes} recipes, ${pv.book.n_chapters} chapters) goes to your Books` : ""}</div>
+    <div class="picklist">${pv.recipes.map((r) => `<div class="pickrow">${tile(r.name)}<div class="grow"><div class="rname">${esc(r.name)}</div><div class="rmeta">${r.exists ? '<span class="warn">you already have one with this name</span>' : `${r.n_ingredients} ingredients · new`}</div></div>
+      ${r.exists ? `<select class="in small" data-id="${esc(r.id)}"><option value="copy">Keep both</option><option value="replace">Replace mine</option><option value="skip">Skip</option></select>` : ""}</div>`).join("")}</div>
+    ${clashes.length ? `<p class="hint">${clashes.length} already in your cookbook — choose for each above.</p>` : ""}`;
+  done(pv);
+}
+
+async function doImportPackage(pv) {
+  const choices = {};
+  $$("#dlg select[data-id]").forEach((s) => (choices[s.dataset.id] = s.value));
+  try {
+    const res = await api("/api/package/import", { body: { token: pv.token, choices } });
+    dlg.close();
+    await refresh();
+    const n = res.added.length + res.replaced.length;
+    toast(`Imported ${n} recipe${n === 1 ? "" : "s"}${res.book ? " and a book" : ""}${res.skipped.length ? `, skipped ${res.skipped.length}` : ""}`, { action: res.undo ? "Undo" : null, onAction: () => undoToken(res.undo), ms: 10000 });
+    if (res.book) nav(bookHash(res.book));
+  } catch (e) { fail(e); }
+}
+
+/* ============================================================== dialogs */
+const dlg = $("#dlg");
+function openDialog(html, onOpen) {
+  dlg.innerHTML = html;
+  if (!dlg.open) dlg.showModal();
+  $$("[data-close]", dlg).forEach((b) => (b.onclick = () => dlg.close()));
+  onOpen && onOpen(dlg);
+}
+dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+
+function setTheme(t) {
+  localStorage.setItem("cb-theme", t);
+  const dark = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  $('meta[name="theme-color"]').content = dark ? "#191411" : "#FAF5EA";
+  const tb = $("#themeBtn"); if (tb) tb.innerHTML = ic(dark ? "sun" : "moon");
+}
+
+function openSettings() {
+  const d = S.data, s = d.settings;
+  const theme = localStorage.getItem("cb-theme") || "auto";
+  openDialog(`
+    <div class="dlg-h"><h2>Settings</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
+    <div class="dlg-b">
+      <div class="setrow"><div class="grow"><div class="t">Home altitude</div><div class="s">For boiling points and baking tips. Quito is about 2850 m. 0 turns the tips off.</div></div>
+        <input class="in" id="stAlt" inputmode="decimal" style="width:100px;text-align:right" value="${num(s.altitude_m)}"> <span style="color:var(--muted)">m</span></div>
+      <div class="setrow"><div class="grow"><div class="t">Claude model</div><div class="s">For the chat and for importing recipes</div></div>
+        <select class="in" id="stModel">${Object.entries(d.models).map(([k, l]) => `<option value="${k}" ${k === s.model ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+      <div class="setrow"><div class="grow"><div class="t">Units</div><div class="s">How amounts are shown everywhere</div></div>
+        <span class="seg" id="stUnits">${[["as-written", "As written"], ["metric", "Grams"], ["us", "Cups"]].map(([k, l]) => `<button data-u="${k}" class="${s.units === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
+      <div class="setrow"><div class="grow"><div class="t">Look</div></div>
+        <span class="seg" id="stTheme">${[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button data-t="${k}" class="${theme === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
+      <div class="setrow"><div class="grow"><div class="t">Starter recipes</div><div class="s">Adds any of the ${d.examples} staples you don't have</div></div>
+        <button class="btn small" id="stStarters">${ic("book", "s")} Add them</button></div>
+      <div class="setrow"><div class="grow"><div class="t">Recipe folder</div><div class="s" style="font-family:var(--mono);font-size:12px;word-break:break-all">${esc(d.data_dir)}/recipes</div></div></div>
+    </div>
+    <div class="dlg-f"><span class="grow">Cookbook ${esc(d.version)} · recipe-mcp</span><button class="btn primary" data-close>Done</button></div>`, () => {
+    const save = async (body, msg) => { try { await api("/api/settings", { body }); Object.assign(S.data.settings, body); if (msg) toast(msg); } catch (e) { fail(e); } };
+    $("#stAlt").onchange = async (e) => { const v = parseFloat(String(e.target.value).replace(",", ".")) || 0; await save({ altitude_m: v }, v ? `Altitude set to ${num(v)} m` : "Altitude tips are off"); if (S.route.name === "recipe") loadRecipe({ keepScroll: true }); };
+    $("#stModel").onchange = async (e) => { await save({ model: e.target.value }, "Claude model changed"); renderChat(); };
+    $$("#stUnits button").forEach((b) => (b.onclick = () => { $$("#stUnits button").forEach((x) => x.classList.toggle("on", x === b)); setUnits(b.dataset.u); }));
+    $$("#stTheme button").forEach((b) => (b.onclick = () => { $$("#stTheme button").forEach((x) => x.classList.toggle("on", x === b)); setTheme(b.dataset.t); }));
+    $("#stStarters").onclick = async () => { try { const r = await api("/api/starters", { body: {} }); toast(r.added ? `Added ${r.added} recipes` : "You already have all of them"); refresh(); } catch (e) { fail(e); } };
+  });
+}
+
+async function openShare() {
+  let s;
+  try { s = await api("/api/share"); } catch (e) { return fail(e); }
+  const qrSvg = () => { if (!s.url || !window.qrcode) return ""; const q = window.qrcode(0, "M"); q.addData(s.url); q.make(); return q.createSvgTag({ cellSize: 5, margin: 0, scalable: true }); };
+  openDialog(`
+    <div class="dlg-h"><h2>Open on your phone</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
+    <div class="dlg-b">
+      ${s.url ? `<p class="hint">Scan this with the phone's camera. The phone must be on the same Wi-Fi as this computer. Handy in the kitchen: cook mode, timers and Claude all work there.</p>
+        <div class="qr">${qrSvg()}</div>
+        <div class="linkbox"><input class="in" readonly value="${esc(s.url)}" id="shUrl"><button class="btn" id="shCopy">${ic("copy", "s")} Copy</button></div>
+        <p class="hint" style="margin-top:12px">The link has a private key in it, so only people you give it to can open your cookbook (and use Claude through it). If it doesn't open on the phone, the computer's firewall may be blocking port ${esc(String(location.port || 80))}.</p>`
+      : `<p>This computer isn't on a network right now, or the Cookbook was started with <code>--local</code>. Connect to Wi-Fi and restart the Cookbook.</p>`}
+    </div>
+    <div class="dlg-f">${s.url ? `<button class="btn danger" id="shNew">${ic("undo", "s")} New link (old one stops working)</button>` : ""}<span class="grow"></span><button class="btn primary" data-close>Done</button></div>`, () => {
+    if ($("#shCopy")) $("#shCopy").onclick = async () => { try { await navigator.clipboard.writeText(s.url); toast("Link copied"); } catch { $("#shUrl").select(); } };
+    if ($("#shNew")) $("#shNew").onclick = async () => { try { await api("/api/settings", { body: { new_key: true } }); toast("New phone link made — scan it again on your phone"); openShare(); } catch (e) { fail(e); } };
+  });
+}
+
+function openImport(initial = "text", file = null) {
+  const claude = S.data.claude;
+  let mode = !claude && initial !== "file" ? "file" : initial;
+  let pv = null;
+  const body = () => mode === "text"
+    ? `<textarea class="in" id="imText" rows="10" style="width:100%" placeholder="Paste a recipe from a website, a message, or your notes — ingredients and method in any format."></textarea>`
+    : mode === "url" ? `<input class="in" id="imUrl" style="width:100%" placeholder="https://…" inputmode="url"><p class="hint">Claude opens the page and reads only the recipe out of it.</p>`
+    : `<label class="drop" id="imDrop"><input type="file" id="imFile" accept=".zip,.json,application/zip,application/json" hidden>${ic("import", "l")}<b>Choose a cookbook file</b><span>or drop it here · .cookbook.zip or a recipe .json</span></label>`;
+  openDialog(`
+    <div class="dlg-h"><h2>Import</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
+    <div class="dlg-b">
+      <span class="seg" id="imMode" style="margin-bottom:12px">
+        ${claude ? `<button data-m="text">${ic("note", "s")} Paste text</button><button data-m="url">${ic("link", "s")} From a link</button>` : ""}
+        <button data-m="file">${ic("book", "s")} Cookbook file</button></span>
+      <div id="imBody"></div>
+      <div id="imStatus"></div>
+      ${claude ? "" : `<p class="hint">Reading recipes from text or links needs Claude Code on this computer.</p>`}
+    </div>
+    <div class="dlg-f"><span class="grow" id="imFoot"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="imGo"></button></div>`, () => {
+    const setMode = (m) => {
+      mode = m; pv = null;
+      $$("#imMode button").forEach((x) => x.classList.toggle("on", x.dataset.m === m));
+      $("#imBody").innerHTML = body(); $("#imStatus").innerHTML = "";
+      $("#imGo").innerHTML = m === "file" ? `${ic("import", "s")} Import` : `${ic("spark", "s")} Read recipe`;
+      $("#imGo").disabled = m === "file";
+      $("#imFoot").textContent = m === "file" ? "Nothing is changed until you press Import." : "You'll check it before it's saved.";
+      if (m === "file") {
+        const drop = $("#imDrop"), inp = $("#imFile");
+        const take = (f) => { if (!f) return; previewPackage(f, $("#imStatus"), (p) => { pv = p; $("#imGo").disabled = false; $("#imGo").innerHTML = `${ic("import", "s")} Import ${p.recipes.length} recipe${p.recipes.length === 1 ? "" : "s"}`; }); };
+        inp.onchange = () => take(inp.files[0]);
+        drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+        drop.ondragleave = () => drop.classList.remove("over");
+        drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); take(e.dataTransfer.files[0]); };
+        if (file) { take(file); file = null; }
+      } else ($("#imText") || $("#imUrl")).focus();
+    };
+    $$("#imMode button").forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
+    setMode(mode);
+    $("#imGo").onclick = async () => {
+      if (mode === "file") { if (pv) doImportPackage(pv); return; }
+      const text = $("#imText")?.value.trim(), url = $("#imUrl")?.value.trim();
+      if (!text && !url) return;
+      const go = $("#imGo"); go.disabled = true;
+      $("#imStatus").innerHTML = `<div class="busy"><span class="spinner"></span><div><b>Claude is reading the recipe…</b><div style="color:var(--muted);font-size:13px">Usually 10–40 seconds${url ? ", a bit longer for big pages" : ""}.</div></div></div>`;
+      try {
+        const r = await api("/api/import", { body: mode === "text" ? { text } : { url } });
+        dlg.close();
+        S.edit = { id: null, imported: true, data: editable({ ...blankRecipe(), ...r.draft }), dirty: true, status: "draft" };
+        nav("#/new");
+        toast("Here's the recipe — check it, then press Save recipe");
+      } catch (e) {
+        $("#imStatus").innerHTML = `<div class="msg err" style="margin-top:12px">${esc(e.message)}</div>`;
+        go.disabled = false;
+      }
+    };
+  });
+}
+
+// drop a cookbook file anywhere on the window
+window.addEventListener("dragover", (e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) e.preventDefault(); });
+window.addEventListener("drop", (e) => {
+  const f = e.dataTransfer?.files?.[0];
+  if (!f || dlg.open) return;
+  e.preventDefault();
+  if (/\.(zip|json)$/i.test(f.name)) openImport("file", f);
+  else toast("Drop a .cookbook.zip or a recipe .json file", { bad: true });
+});
+
+function openKeys() {
+  const k = [["/", "Search recipes"], ["N", "New recipe"], ["I", "Import a recipe"], ["E", "Edit this recipe"], ["B", "Go to your book"], ["C", "Start cooking"], ["A", "Ask Claude (open / close)"],
+    ["Ctrl S", "Save now (editing)"], ["Space / →", "Cook mode: step done, next"], ["←", "Cook mode: back a step"], ["Esc", "Close / leave cook mode"], ["?", "This list"]];
+  openDialog(`<div class="dlg-h"><h2>Keyboard shortcuts</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
+    <div class="dlg-b"><div class="keys">${k.map(([a, b]) => `<kbd>${a}</kbd><span>${b}</span>`).join("")}</div></div>
+    <div class="dlg-f"><button class="btn primary" data-close>Got it</button></div>`);
+}
+
+/* ============================================================ keyboard */
+document.addEventListener("keydown", (e) => {
+  const cookOpen = !$("#cook").hidden;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    if (S.edit) { e.preventDefault(); S.edit.id ? (S.edit.dirty = true, saveEdit.flush()) : saveNew(); }
+    return;
+  }
+  if (e.key === "Escape") {
+    if (dlg.open) return;
+    if (pop) return closePopover();
+    if (cookOpen) return closeCook();
+    if (!shell.classList.contains("chat-closed") && !wide()) return toggleChat(false);
+    return;
+  }
+  if (typing(e) || e.ctrlKey || e.metaKey || e.altKey || dlg.open) return;
+  if (cookOpen && S.cook) {
+    if (e.key === " " || e.key === "ArrowRight" || e.key === "Enter") { e.preventDefault(); return S.cookIdx < S.cook.steps.length ? cookNext() : null; }
+    if (e.key === "ArrowLeft") { e.preventDefault(); return cookBack(); }
+    if (e.key.toLowerCase() === "a") { e.preventDefault(); return toggleChat(); }
+    return;
+  }
+  const k = e.key;
+  if (k === "/") { e.preventDefault(); if (phone() && S.route.name !== "home") nav("#/"); setTimeout(() => $("#q").focus(), 30); }
+  else if (k === "?") openKeys();
+  else if (k === "n") nav("#/new");
+  else if (k === "i") openImport();
+  else if (k === "b") nav(S.data.books[0] ? bookHash(S.data.books[0].id) : "#/") ;
+  else if (k === "a") { e.preventDefault(); toggleChat(); }
+  else if (k === "e" && S.route.name === "recipe") nav(hereEditHash(S.route.id));
+  else if (k === "c" && S.route.name === "recipe" && S.view && !S.view.book) { const c = (S.data.cooking || []).find((s) => s.recipe_id === S.view.recipe.id); c ? nav(`#/cook/${encodeURIComponent(c.id)}`) : startCooking(); }
+});
+
+/* ======================================================== live updates */
+async function refresh() {
+  try { S.data = await api("/api/state"); } catch (e) { return; }
+  $(".brand-sub") && ($(".brand-sub").textContent = `${S.data.recipes.length} recipe${S.data.recipes.length === 1 ? "" : "s"}`);
+  renderList();
+  if (S.route.name === "home") renderHome();
+}
+
+let lastSig = null, liveTimer = null;
+function live() {
+  const es = new EventSource("/api/events");
+  es.addEventListener("changed", async () => {
+    await refresh();
+    const r = S.route;
+    if (r.name === "recipe" && S.view && !pop && !document.activeElement?.closest?.(".scalebar")) loadRecipe({ keepScroll: true });
+    if (r.name === "book" && !document.activeElement?.closest?.("#main input, #main textarea") && !dragBook) loadBook({ keepScroll: true });
+    if (r.name === "edit" && S.edit && S.edit.id) {
+      try {
+        const v = await api(`${recipeApi(S.edit.id, S.edit.book)}?units=as-written`);
+        if (v.recipe.updated_at !== S.edit.base && S.edit.status !== "saving") {
+          if (!S.edit.dirty) { S.edit.base = v.recipe.updated_at; S.edit.data = editable(v.recipe); renderEditor(); toast("Updated with the latest changes"); }
+          else showConflict(v.recipe);
+        }
+      } catch { /* deleted */ }
+    }
+    if (S.cook) reloadCook();
+  });
+  es.onerror = () => {
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => { if (es.readyState === 2) live(); }, 4000);
+  };
+}
+
+/* ================================================================ boot */
+async function boot() {
+  $("#fab").innerHTML = `${ic("spark")} Ask Claude`;
+  $("#fab").onclick = () => toggleChat(true);
+  try { S.data = await api("/api/state"); }
+  catch (e) { $("#main").innerHTML = `<div class="page"><div class="empty"><h2>Can't open the cookbook</h2><p>${esc(e.message)}</p></div></div>`; return; }
+  if (S.data.settings.theme && !localStorage.getItem("cb-theme")) setTheme(S.data.settings.theme);
+  const open = S.chatOpen ?? (S.data.claude && wide());
+  shell.classList.toggle("chat-closed", !(wide() && open));
+  renderSide();
+  renderChat();
+  renderTimers();
+  window.addEventListener("hashchange", route);
+  await route();
+  live();
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => setTheme(localStorage.getItem("cb-theme") || "auto"));
+}
+boot();

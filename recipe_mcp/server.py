@@ -9,8 +9,10 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
-from . import (altitude, assistant, conditions, config, cooking, ingredients,
-               items, pans, salt, scaling, storage, temperature, units, yeast)
+from pathlib import Path
+
+from . import (altitude, assistant, books, conditions, config, cooking, ingredients,
+               items, pans, publish, salt, scaling, storage, temperature, units, yeast)
 
 mcp = MCPServer("recipe-mcp")
 
@@ -30,6 +32,7 @@ if _CFG.item_weights_override:
 # Recipe store + cooking sessions, persisted under the data dir.
 _RECIPES = storage.RecipeStore(_CFG.resolved_data_dir())
 _COOKING = cooking.CookingStore(_CFG.resolved_data_dir(), _RECIPES)
+_BOOKS = books.BookStore(_CFG.resolved_data_dir(), _RECIPES)
 
 # Module alias so the `altitude` tool parameter doesn't shadow the module.
 _ALT = altitude
@@ -520,6 +523,138 @@ def set_config(model: str | None = None, ollama_host: str | None = None,
     saved = config.save_config(_CFG) if persist else None
     from dataclasses import asdict
     return {"config": asdict(_CFG), "saved_to": saved}
+
+
+# --------------------------------------------------------------------------- #
+# Books (cookbooks being written) and sharing
+# --------------------------------------------------------------------------- #
+@mcp.tool()
+def list_books() -> list[dict]:
+    """List the cookbooks being written, with how many recipes are draft/edited/ready."""
+    return _BOOKS.list()
+
+
+@mcp.tool()
+def get_book(book_id: str) -> dict:
+    """A book: title, author, intro, house style and its chapters with recipe ids/names/status.
+
+    Book recipes are the book's own *editions*: edit them with update_book_recipe,
+    never with update_recipe (that changes the household recipe instead).
+    """
+    b = _BOOKS.get(book_id)
+    for ch in b["chapters"]:
+        rows = []
+        for rid in ch["recipes"]:
+            try:
+                r = _BOOKS.get_recipe(book_id, rid)
+                rows.append({"id": rid, "name": r["name"], "status": r.get("status", "draft"),
+                             "household_changed_since": _BOOKS.origin_changed(book_id, rid)})
+            except ValueError:
+                pass
+        ch["recipes"] = rows
+    b["units_styles"] = books.UNIT_STYLES
+    return b
+
+
+@mcp.tool()
+def create_book(title: str, subtitle: str = "", author: str = "", intro: str = "",
+                chapters: list[str] | None = None, units: str = "metric+us",
+                temperature: str = "c+f", guidelines: str = "") -> dict:
+    """Start a cookbook. units: as-written | metric | us | metric+us | us+metric.
+    temperature: c | f | c+f. guidelines: the publisher's house-style notes."""
+    return _BOOKS.create(title, subtitle=subtitle, author=author, intro=intro, chapters=chapters,
+                         style={"units": units, "temperature": temperature, "guidelines": guidelines})
+
+
+@mcp.tool()
+def update_book(book_id: str, title: str | None = None, subtitle: str | None = None,
+                author: str | None = None, intro: str | None = None,
+                style: dict[str, Any] | None = None,
+                chapters: list[dict[str, Any]] | None = None) -> dict:
+    """Change a book's details, house style ({units, temperature, guidelines}) or chapters.
+
+    chapters is the full list in order: [{title, intro, recipes: [recipe ids]}]. Recipes
+    left out are kept at the end of the last chapter, never dropped.
+    """
+    patch = {k: v for k, v in {"title": title, "subtitle": subtitle, "author": author,
+                               "intro": intro, "style": style, "chapters": chapters}.items()
+             if v is not None}
+    return _BOOKS.update(book_id, patch)
+
+
+@mcp.tool()
+def add_recipe_to_book(book_id: str, recipe_id: str, chapter: str | None = None) -> dict:
+    """Copy a household recipe into a book as the book's own edition.
+    chapter: a chapter title (made if new) or index; default the last chapter."""
+    return _BOOKS.add_recipe(book_id, recipe_id, chapter)
+
+
+@mcp.tool()
+def remove_recipe_from_book(book_id: str, recipe_id: str) -> dict:
+    """Take a recipe out of a book (the household recipe stays)."""
+    return {"removed": _BOOKS.remove_recipe(book_id, recipe_id)}
+
+
+@mcp.tool()
+def get_book_recipe(book_id: str, recipe_id: str) -> dict:
+    """The book's edition of a recipe, including headnote, status and editor_notes."""
+    return _BOOKS.get_recipe(book_id, recipe_id)
+
+
+@mcp.tool()
+def update_book_recipe(book_id: str, recipe_id: str, patch: dict[str, Any]) -> dict:
+    """Edit the book's edition of a recipe (not the household one).
+
+    patch may set any recipe field (name, servings, yield_unit, ingredients, steps,
+    notes, tags, source) plus headnote, status (draft | edited | ready) and
+    editor_notes (private, never printed).
+    """
+    return _BOOKS.update_recipe(book_id, recipe_id, patch)
+
+
+@mcp.tool()
+def refresh_book_recipe(book_id: str, recipe_id: str) -> dict:
+    """Replace the edition's ingredients/steps/notes with the household recipe's current
+    ones (headnote kept, status back to draft)."""
+    return _BOOKS.refresh_from_origin(book_id, recipe_id)
+
+
+@mcp.tool()
+def export_book_markdown(book_id: str, path: str | None = None) -> dict:
+    """The book as Markdown in its house style. Writes it to `path` if given."""
+    md = publish.book_markdown(_BOOKS, book_id)
+    if path:
+        Path(path).expanduser().write_text(md, encoding="utf-8")
+        return {"written": str(Path(path).expanduser()), "characters": len(md)}
+    return {"markdown": md}
+
+
+@mcp.tool()
+def export_cookbook_package(path: str, book_id: str | None = None,
+                            recipe_ids: list[str] | None = None, tag: str | None = None,
+                            title: str = "") -> dict:
+    """Write a shareable .cookbook.zip: a book, chosen recipes, recipes with a tag, or all."""
+    ids = recipe_ids
+    if tag and not book_id:
+        ids = [r["id"] for r in _RECIPES.list() if tag.lower() in [t.lower() for t in r["tags"]]]
+    data, name = publish.export_package(_RECIPES, _BOOKS, recipe_ids=ids, book_id=book_id, title=title)
+    out = Path(path).expanduser()
+    if out.is_dir():
+        out = out / name
+    out.write_bytes(data)
+    return {"written": str(out), "bytes": len(data)}
+
+
+@mcp.tool()
+def import_cookbook_package(path: str, on_conflict: str = "copy", preview_only: bool = False) -> dict:
+    """Import a .cookbook.zip (or recipe .json). on_conflict for recipes you already
+    have: skip | replace | copy (keep both). preview_only shows what would happen."""
+    data = Path(path).expanduser().read_bytes()
+    if preview_only:
+        return publish.preview_package(_RECIPES, _BOOKS, data)
+    if on_conflict not in ("skip", "replace", "copy"):
+        raise ValueError("on_conflict must be skip, replace or copy")
+    return publish.import_package(_RECIPES, _BOOKS, data, on_conflict=on_conflict)
 
 
 def main() -> None:

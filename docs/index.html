@@ -87,6 +87,15 @@
   .tool code{font:13px ui-monospace,monospace;color:var(--accent-ink);font-weight:600}
   .tool span{display:block;color:var(--muted);font-size:13px;margin-top:3px}
 
+  /* cookbook */
+  .shot{display:block;width:100%;border-radius:16px;border:1px solid var(--line);box-shadow:var(--shadow);background:var(--panel)}
+  .hero-shot{margin-top:40px}
+  #cookbook .grid{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+  .duo{display:grid;gap:22px;grid-template-columns:2.6fr 1fr;align-items:start;margin-top:22px}
+  .duo figure{margin:0}
+  .duo figcaption{color:var(--muted);font-size:13.5px;margin-top:8px}
+  @media (max-width:760px){.duo{grid-template-columns:1fr}.duo .phone{max-width:300px}}
+
   footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--muted);font-size:14px}
   footer .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
   footer .spacer{flex:1}
@@ -108,6 +117,7 @@
       <a class="brand" href="#top"><span class="dot">🍯</span> recipe-mcp</a>
       <span class="spacer"></span>
       <div class="links" id="links">
+        <a href="#cookbook">Cookbook</a>
         <a href="#features">Features</a>
         <a href="#tools">Tools</a>
         <a href="#install">Install</a>
@@ -125,14 +135,43 @@
 <main id="top">
   <div class="wrap hero">
     <span class="pill">● Runs 100% on your machine</span>
-    <h1>The kitchen math layer for your <em>AI assistant</em>.</h1>
-    <p class="lead">recipe-mcp is a local <a href="https://modelcontextprotocol.io" style="color:var(--accent-ink);font-weight:600">Model Context Protocol</a> server. It gives Claude — or any MCP client — reliable tools for unit conversion, ingredient weight⇄volume, recipe scaling, baker's percentages, and a private cooking assistant powered by your own Ollama models.</p>
+    <h1>Your recipes, exact — with <em>Claude</em> in the kitchen.</h1>
+    <p class="lead">A cookbook app for your recipes and the books you write. Underneath is recipe-mcp, a local <a href="https://modelcontextprotocol.io" style="color:var(--accent-ink);font-weight:600">Model Context Protocol</a> server. It gives Claude — or any MCP client — reliable tools for unit conversion, ingredient weight⇄volume, recipe scaling, baker's percentages, and cookbook writing and export, and a private cooking assistant powered by your own Ollama models.</p>
     <div class="btns">
       <a class="btn primary" href="#install">Get started →</a>
+      <a class="btn ghost" href="#cookbook">See the Cookbook</a>
       <a class="btn ghost" href="https://github.com/mnavas/recipe-mcp">View on GitHub</a>
     </div>
-    <p class="note">Python · <b>51 tools</b> · no API keys · no data leaves your computer</p>
+    <p class="note">Python · <b>63 tools</b> · a web Cookbook · no API keys · your recipes stay on your computer</p>
+    <img class="shot hero-shot" src="screenshots/cookbook-recipe.jpg" alt="The Cookbook showing a sourdough loaf scaled in cups with baker's percentages, timers in the steps, and the Ask Claude panel" loading="eager">
   </div>
+
+  <section id="cookbook">
+    <div class="wrap">
+      <h2>The Cookbook</h2>
+      <p class="sub">A warm, paper-like web app on top of the same tools. Open it from your app grid, or on your phone over Wi-Fi with a QR code.</p>
+      <div class="grid">
+        <div class="card"><div class="ic">📖</div><h3>Browse &amp; edit</h3><p>Search and tags, a readable recipe page, inline editing that saves as you type. Paste a whole ingredient list and it's split into rows. Every delete can be undone.</p></div>
+        <div class="card"><div class="ic">⚖️</div><h3>Scale &amp; convert live</h3><p>½× 2× 3×, by servings or total weight, grams ↔ cups, baker's % for breads, and notes for your altitude, worked out by the server's own maths.</p></div>
+        <div class="card"><div class="ic">⏱️</div><h3>Cook mode</h3><p>Big type, one step at a time. Tick off ingredients as you go. Timers come straight from the text: “rest 30 min” becomes a 30:00 timer.</p></div>
+        <div class="card"><div class="ic">✨</div><h3>Ask Claude, beside the recipe</h3><p>Claude Code runs with only the recipe tools. It knows which recipe you're on: “make this for 6”, “convert to cups and save it”. Changes show up live, each with Undo.</p></div>
+        <div class="card"><div class="ic">📥</div><h3>Import anything</h3><p>Paste text or a link and Claude structures it for you to check. Or open a friend's <code>.cookbook.zip</code>: see what's inside and choose what to do with each duplicate.</p></div>
+        <div class="card"><div class="ic">🖨️</div><h3>Write &amp; publish a book</h3><p>Chapters, a headnote and status for each recipe, a house style for units and temperatures. Export to PDF (A5, 6×9 in, A4, Letter), Markdown for your editor, or a shareable package.</p></div>
+      </div>
+      <div class="duo">
+        <figure><img class="shot" src="screenshots/cookbook-book.jpg" alt="A cookbook being written: chapters, per-recipe status and the house style" loading="lazy">
+          <figcaption>Writing a book: each recipe is the book's own copy, so editing for the publisher never changes the family original.</figcaption></figure>
+        <figure class="phone"><img class="shot" src="screenshots/cookbook-phone-cook.jpg" alt="Cook mode on a phone: one step at a time with big Back and Done buttons" loading="lazy">
+          <figcaption>Cook mode on the counter.</figcaption></figure>
+      </div>
+      <pre style="margin-top:22px"><span class="c"># add it to your app grid, then open "Cookbook"</span>
+<span class="k">./install-desktop.sh</span>
+<span class="c"># or run it directly; `serve` also prints a link for your phone</span>
+<span class="k">./cookbook</span>            <span class="c"># http://localhost:8765</span>
+<span class="c"># no browser needed: the same features from the terminal</span>
+recipe-mcp-cli export --book my-book --format md -o book.md</pre>
+    </div>
+  </section>
 
   <section id="features">
     <div class="wrap">
@@ -258,7 +297,7 @@ npx @modelcontextprotocol/inspector \
 
   <section id="tools">
     <div class="wrap">
-      <h2>The 51 tools</h2>
+      <h2>The 63 tools</h2>
       <p class="sub">Each is a typed MCP tool your client can call directly.</p>
       <div class="tools">
         <div class="tool"><code>convert_weight</code><span>mg·g·kg·oz·lb·stone</span></div>
@@ -312,6 +351,18 @@ npx @modelcontextprotocol/inspector \
         <div class="tool"><code>assistant_health</code><span>is Ollama reachable?</span></div>
         <div class="tool"><code>get_config</code><span>view settings</span></div>
         <div class="tool"><code>set_config</code><span>change model/host/temp</span></div>
+        <div class="tool"><code>list_books</code><span>books you're writing</span></div>
+        <div class="tool"><code>get_book</code><span>chapters &amp; statuses</span></div>
+        <div class="tool"><code>create_book</code><span>start a cookbook</span></div>
+        <div class="tool"><code>update_book</code><span>intro, chapters, house style</span></div>
+        <div class="tool"><code>add_recipe_to_book</code><span>copy into a chapter</span></div>
+        <div class="tool"><code>remove_recipe_from_book</code><span>take one out</span></div>
+        <div class="tool"><code>get_book_recipe</code><span>the book's edition</span></div>
+        <div class="tool"><code>update_book_recipe</code><span>headnote, status, notes</span></div>
+        <div class="tool"><code>refresh_book_recipe</code><span>re-copy the original</span></div>
+        <div class="tool"><code>export_book_markdown</code><span>manuscript in house style</span></div>
+        <div class="tool"><code>export_cookbook_package</code><span>.cookbook.zip to share</span></div>
+        <div class="tool"><code>import_cookbook_package</code><span>preview, then import</span></div>
       </div>
     </div>
   </section>

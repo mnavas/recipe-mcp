@@ -1,7 +1,11 @@
 # recipe-mcp
 
-A local [MCP](https://modelcontextprotocol.io) server for the kitchen. It gives
-any MCP client (Claude Desktop, Claude Code, etc.) tools to:
+A local [MCP](https://modelcontextprotocol.io) server for the kitchen, and a
+**Cookbook** web app on top of it.
+
+![The Cookbook: a recipe scaled and shown in cups, with Ask Claude beside it](docs/screenshots/cookbook-recipe.jpg)
+
+The server gives any MCP client (Claude Desktop, Claude Code, etc.) tools to:
 
 - **Convert units** — weight (mg/g/kg/oz/lb/stone) and volume (ml/l/cup/tbsp/tsp/fl oz, US + metric + imperial).
 - **Convert weight ↔ volume per ingredient** — using a bulk-density table, so "how many grams is 1 tbsp of table salt?" or "how much volume is 1 g of salt?" are answerable when your scale isn't precise to the gram.
@@ -13,6 +17,8 @@ any MCP client (Claude Desktop, Claude Code, etc.) tools to:
 - **Percentages & ratios** — ingredient-as-%-of-total, **baker's percentages** (flour = 100%), and solving ratios like 3:2:1.
 - **Store & retrieve recipes** — save recipes, search them, adjust servings/target weight, and even change an ingredient's stored unit.
 - **Cook along** — start a cooking session from a recipe, scaled to your batch; the assistant tracks what's done and what's next, step by step.
+- **Write a cookbook** — gather recipes into a book with chapters. Each book keeps its own edited copy of every recipe (headnote, status draft → edited → ready, editor notes) and a house style (units, temperatures, guidelines), so your family recipes stay as they are.
+- **Share and publish** — export recipes or a book as a `.cookbook.zip` package anyone with recipe-mcp can import, as Markdown for an editor, or as a print-ready PDF.
 - **Ask a local cooking assistant** — backed by [Ollama](https://ollama.com) running on your machine (default model `llama3.2:latest`).
 
 Everything runs locally. The assistant never leaves your computer.
@@ -32,9 +38,61 @@ ollama serve &            # usually already running as a service
 ollama pull llama3.2       # or any model you like
 ```
 
+## The Cookbook (web app)
+
+```bash
+./install-desktop.sh      # adds "Cookbook" to your app grid (and a `cookbook` command)
+./cookbook                # or run it directly: opens http://localhost:8765
+./cookbook serve          # run in this terminal; prints a link for your phone too
+./cookbook stop
+```
+
+The first run sets up `.venv` if it's missing and adds the sixteen example
+recipes to an empty collection.
+
+- **Browse and edit.** Search, tags, a readable recipe page, inline editing
+  with autosave. Paste a whole ingredient list and it's split into rows.
+  Deleting can be undone.
+- **Scale and convert live.** ½× 2× 3×, by servings or by total weight; grams
+  ↔ cups; baker's % for breads; altitude notes for your home altitude.
+- **Cook mode.** Big type, one step at a time, tick off ingredients. Timers
+  come from the step text ("rest 30 min" → ⏱ 30:00) and keep running while
+  you move around. Works on a phone or tablet over your Wi-Fi: open the 📱
+  button for a QR code.
+- **Ask Claude.** A side panel runs [Claude Code](https://claude.com/claude-code)
+  with only this server's tools. It knows which recipe or book you're on:
+  "make this for 6", "convert to cups and save it", "write a headnote".
+  Changes appear on the page as they happen, and each one has **Undo**.
+  Requires `claude` on your PATH and a signed-in account. Everything else works
+  without it.
+- **Import.** Paste text or a link and Claude turns it into a recipe you check
+  before saving. Or drop in a `.cookbook.zip` from someone else: you see what's
+  inside, and for each recipe that clashes you choose skip, replace or keep both.
+- **Books, for writing a cookbook.** Chapters, drag to reorder, a status for
+  each recipe, a banner when the family original has changed since you copied
+  it, and a house style that "As printed" shows you. Export the book as PDF
+  (A5 · 6×9 in · A4 · Letter, with cover and contents), Markdown, or a package.
+
+![A book being written: chapters, status per recipe, house style and export](docs/screenshots/cookbook-book.jpg)
+
+The phone link carries a private key, so other devices on your network can't
+open the Cookbook without it. *Settings → New phone link* replaces the key.
+`--local` keeps it on this computer only.
+
+**You don't need the web app.** Everything it does goes through the same
+core as the MCP server and CLI, so all of it works without a browser:
+
+```bash
+recipe-mcp-cli books                                      # list books
+recipe-mcp-cli export --book bread-at-altitude --format md -o book.md
+recipe-mcp-cli export --book bread-at-altitude --format html --page a5 -o book.html
+recipe-mcp-cli export --tag bread -o bread.cookbook.zip   # share recipes
+recipe-mcp-cli import-package friends.cookbook.zip --dry-run
+```
+
 ## How to use it
 
-**recipe-mcp is a backend for an AI assistant, not an app you run by hand.**
+**the MCP server is a backend for an AI assistant** (the Cookbook above is the app).
 `python -m recipe_mcp` starts the server and then just waits silently — that's
 correct: it speaks the MCP protocol over stdin/stdout and does nothing until an
 **MCP client** (Claude Desktop, Claude Code, …) connects and calls its tools.
@@ -155,6 +213,13 @@ npx @modelcontextprotocol/inspector .venv/bin/python -m recipe_mcp
 | `cooking_assistant` | Ask the local Ollama assistant |
 | `assistant_models` / `assistant_health` | List models / check Ollama |
 | `get_config` / `set_config` | View or change model, host, temperature, prompt |
+| `list_books` / `get_book` | Browse the cookbooks you're writing |
+| `create_book` / `update_book` | Start a book; set title, author, intro, chapters, house style |
+| `add_recipe_to_book` / `remove_recipe_from_book` | Copy a recipe into a chapter (the household recipe is untouched) |
+| `get_book_recipe` / `update_book_recipe` | Read / edit the book's own edition: headnote, status, editor notes |
+| `refresh_book_recipe` | Re-copy the household recipe into the book after it changed |
+| `export_book_markdown` | The manuscript as Markdown, in the house style |
+| `export_cookbook_package` / `import_cookbook_package` | Share recipes or a book as a `.cookbook.zip` (import can preview first) |
 
 An ingredient line used by the scaling/recipe tools is `{"name", "amount", "unit"}`.
 
@@ -202,7 +267,7 @@ Some models **don't** support tools — notably **`gemma3n`**. With one of those
 numbers; use `wtov`/`convert`/`oven` or the math tools).
 
 Use `ask --plain` to force a plain chat with no tools. (Inside a real MCP client
-like Claude Desktop, the client's own model drives all 41 tools — this agentic
+like Claude Desktop, the client's own model drives all 63 tools — this agentic
 `ask` is the equivalent for the local CLI.)
 
 ## Configuration
@@ -263,8 +328,13 @@ recipe_mcp/
   assistant.py    Ollama cooking assistant
   storage.py      recipe store (save/get/search/edit/convert units)
   cooking.py      cook-along sessions (scale + step tracking)
+  books.py        cookbooks: chapters, per-book recipe editions, house style
+  publish.py      house-style formatting, Markdown / print HTML, .cookbook.zip packages
+  display.py      recipe views: unit modes, amounts as cooks write them, timers
   config.py       settings (env / config.json / defaults)
   cli.py          terminal commands
+  web/            the Cookbook web app (Starlette; static/ holds the page, fonts, icon)
+    claude.py     runs Claude Code for Ask Claude and Import
 data/densities.json      ingredient bulk densities (g/ml)
 data/item_weights.json   piece weights for countable items (g each)
 examples/         sixteen staple recipes to import

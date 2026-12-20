@@ -1,3 +1,5 @@
 mcp>=2.0
 ollama>=0.3
+starlette>=0.40
+uvicorn>=0.30
 pytest>=8

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# cookbook — open the recipe-mcp Cookbook in your browser (starts it if needed).
+#   ./cookbook           open it (keeps running in the background)
+#   ./cookbook serve     run it in this terminal, printing the links
+#   ./cookbook stop      stop the background copy
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+PY="$HERE/.venv/bin/python"
+if [ ! -x "$PY" ]; then
+    echo "First run: setting up $HERE/.venv …"
+    python3 -m venv "$HERE/.venv" && "$PY" -m pip install -q -e "$HERE" || exit 1
+fi
+if ! "$PY" -c "import starlette, uvicorn" 2>/dev/null; then
+    "$PY" -m pip install -q -e "$HERE" || exit 1
+fi
+cd "$HERE" && exec "$PY" -m recipe_mcp.web "${@:-open}"
