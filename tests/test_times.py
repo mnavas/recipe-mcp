@@ -147,3 +147,19 @@ def test_every_example_parses_with_times():
         r = json.loads(f.read_text())
         assert r.get("total_minutes"), f.name
         assert not r.get("prep_minutes") or r["prep_minutes"] <= r["total_minutes"], f.name
+
+
+def test_demo_book_pages_get_times_if_untouched(tmp_path, monkeypatch):
+    appmod, _ = _client(tmp_path, monkeypatch)
+    k = appmod.K
+    bid = k.demo_book_ids()[0]
+    p = k.books._recipe_path(bid, "no-knead-bread")
+    ed = json.loads(p.read_text())
+    assert ed["total_minutes"] == 1080
+    # a book made before times existed…
+    for f in times.FIELDS:
+        ed.pop(f, None)
+    p.write_text(json.dumps(ed))
+    k.upgrade_examples()
+    assert k.books.get_recipe(bid, "no-knead-bread")["total_minutes"] == 1080
+    assert k.demo_book_ids() == [bid]          # still counts as the untouched demo

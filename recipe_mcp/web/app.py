@@ -34,6 +34,7 @@ from .. import photos as photos_mod
 from .. import sections as sections_mod
 from .. import times as times_mod
 from .. import publish
+from .. import books as books_mod
 from ..books import STATUSES, UNIT_STYLES, BookStore
 from ..cooking import CookingStore
 from ..storage import RecipeStore, slugify
@@ -174,6 +175,18 @@ class Kitchen:
             r = json.loads(p.read_text(encoding="utf-8"))
             if times_mod.of(ex) and not times_mod.of(r):
                 self.write({**r, **times_mod.of(ex)})
+        # …and so do the pages of a demo book still as it came (its editions are copies)
+        for bid in self.demo_book_ids():
+            for ch in self.books.get(bid).get("chapters", []):
+                for rid in ch.get("recipes", []):
+                    ex = files.get(rid)
+                    p = self.books._recipe_path(bid, rid)
+                    try:
+                        ed = json.loads(p.read_text(encoding="utf-8"))
+                    except (OSError, json.JSONDecodeError):
+                        continue
+                    if ex and times_mod.of(ex) and not times_mod.of(ed):
+                        books_mod._write_json(p, {**ed, **times_mod.of(ex)})
         if n:
             demo = self.demo_book_ids()               # the demo book still as it came
             for bid in demo:

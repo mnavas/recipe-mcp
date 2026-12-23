@@ -12,7 +12,8 @@
   "20 min", "1 h 30", "1:30" or "2 days"; the editor shows how it read them. They show on
   the recipe page, the recipe cards and list, printed books and Markdown. Import
   reads them from the recipe, or estimates them. All 17 examples come with
-  estimates, and untouched examples in an existing cookbook get them too.
+  estimates, and untouched examples in an existing cookbook get them too, as do
+  the pages of the *Bread at Altitude* demo book if it's still as it came.
   *(User feedback.)*
 - **MCP and CLI times:** `save_recipe` and `update_recipe` take `prep_minutes` and
   `total_minutes` (minutes or text; null or 0 removes one); `recipe-mcp-cli time
