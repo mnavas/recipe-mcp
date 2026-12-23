@@ -35,8 +35,11 @@
   When the same ingredient is in two sections, `set_ingredient_measure`,
   `set_recipe_ingredient_unit` and `recipe-mcp-cli measure --section` say which.
   Recipes without sections are unchanged.
-- **A new example: Empanadas de Viento** (Ecuador), in three sections. New
-  cookbooks get it; existing ones can import `examples/empanadas-de-viento.json`.
+- **A new example: Empanadas de Viento** (Ecuador), in three sections.
+- **New examples reach cookbooks that already exist.** On start, a cookbook that
+  still has examples gets the ones added since it was set up, each only once: one
+  you delete doesn't come back. A cookbook whose examples were removed (Settings →
+  Remove examples), or that never had them, gets none.
 - **Room for many recipe groups.** The tags in the sidebar now wrap onto lines
   instead of one sliding row: the biggest groups first, the rest behind
   "+N more", and the group you picked always shows. The home page has a new

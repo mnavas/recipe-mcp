@@ -54,7 +54,8 @@ also adds the seventeen example recipes and a demo book, *Bread at Altitude*.
 (or wherever `RECIPE_MCP_DATA_DIR` points), not in this folder. When you're ready
 to start your own, use *Settings → Examples → Remove examples*. That takes out the
 examples you haven't changed and the demo book, with Undo. Examples you edited
-count as yours and stay. When a new version of the app improves an example,
+count as yours and stay. A new version's new examples arrive at the next start,
+once, unless you removed the examples. When a new version of the app improves an example,
 your copy is updated at the next start only if you never changed it. Photos you
 added stay.
 

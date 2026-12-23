@@ -77,3 +77,47 @@ def test_retired_fingerprints_cover_every_example():
     from recipe_mcp.web import app as appmod
     retired = json.loads(appmod.RETIRED.read_text())
     assert set(retired) == {p.stem for p in appmod.EXAMPLES.glob("*.json")}
+
+
+def _as_before_050(tmp_path, drop=("empanadas-de-viento",)):
+    """A cookbook set up before new examples started arriving."""
+    for rid in drop:
+        (tmp_path / "recipes" / f"{rid}.json").unlink(missing_ok=True)
+    s = json.loads((tmp_path / "cookbook.json").read_text())
+    s.pop("examples_offered", None)
+    (tmp_path / "cookbook.json").write_text(json.dumps(s))
+
+
+def test_new_examples_reach_existing_cookbooks_once(tmp_path):
+    Kitchen(str(tmp_path))
+    _as_before_050(tmp_path)
+    k = Kitchen(str(tmp_path))
+    assert "empanadas-de-viento" in k.example_ids()
+    assert len(k.example_ids()) == 17
+    # deleted by the cook: it doesn't come back
+    (tmp_path / "recipes" / "empanadas-de-viento.json").unlink()
+    k = Kitchen(str(tmp_path))
+    assert not (tmp_path / "recipes" / "empanadas-de-viento.json").exists()
+
+
+def test_no_new_examples_without_examples(tmp_path):
+    # a cookbook that removed its examples, even keeping one it had changed
+    k = Kitchen(str(tmp_path))
+    p = k.recipes.dir / "pancakes.json"
+    r = json.loads(p.read_text())
+    r["notes"] = "ours"
+    p.write_text(json.dumps(r))
+    k.remove_examples()
+    _as_before_050(tmp_path)
+    Kitchen(str(tmp_path))
+    assert not (tmp_path / "recipes" / "empanadas-de-viento.json").exists()
+
+
+def test_no_new_examples_for_a_cookbook_that_never_had_them(tmp_path):
+    k = Kitchen(str(tmp_path))
+    for f in k.recipes.dir.glob("*.json"):
+        f.unlink()
+    k.write({"id": "grandmas-soup", "name": "Grandma's soup", "ingredients": [], "steps": []})
+    _as_before_050(tmp_path, drop=())
+    Kitchen(str(tmp_path))
+    assert sorted(f.stem for f in (tmp_path / "recipes").glob("*.json")) == ["grandmas-soup"]

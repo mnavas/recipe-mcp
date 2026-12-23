@@ -87,6 +87,7 @@ class Kitchen:
         self.port = 8765
         self.lan_ip: str | None = None
         self.seed_if_new()
+        self.add_new_examples()
         self.upgrade_examples()
         self.seed_demo_books()
 
@@ -110,6 +111,41 @@ class Kitchen:
         self.settings["seeded"] = True
         self.save_settings()
         return n
+
+    # the examples every cookbook was offered before new ones started arriving (0.5.0)
+    FIRST_EXAMPLES = ("basic-muffins", "bechamel", "boiled-eggs", "chocolate-chip-cookies", "fresh-pasta",
+                      "mashed-potatoes", "no-knead-bread", "pancakes", "pizza-dough", "roast-chicken",
+                      "scrambled-eggs", "sourdough-loaf", "stir-fry-sauce", "tomato-sauce", "vinaigrette",
+                      "white-rice")
+
+    def add_new_examples(self) -> list[str]:
+        """Examples shipped after this cookbook was set up arrive once, on start.
+
+        Only for a cookbook that still has some examples: one that never had them, or
+        whose cook removed them, gets none. Each example is offered once, so one the
+        cook deletes doesn't come back."""
+        files = self._example_files()
+        offered = set(self.settings.get("examples_offered") or self.FIRST_EXAMPLES)
+        new = [rid for rid in files if rid not in offered]
+        if not new and "examples_offered" in self.settings:
+            return []
+        has_examples = (not self.settings.get("examples_removed")
+                        and any((self.recipes.dir / f"{rid}.json").exists() for rid in offered))
+        added = []
+        for rid in new:
+            if has_examples and not (self.recipes.dir / f"{rid}.json").exists():
+                self._write_example(rid, files[rid])
+                added.append(rid)
+        self.settings["examples_offered"] = sorted(offered | set(files))
+        self.save_settings()
+        return added
+
+    def _write_example(self, rid: str, r: dict):
+        r = dict(r)
+        r.setdefault("created_at", time.strftime("%Y-%m-%dT%H:%M:%S"))
+        r["updated_at"] = r["created_at"]
+        r["id"] = rid
+        self.write(r)
 
     def seed_demo_books(self):
         """The demo book arrived after 0.2.0's first seeding: add it once, to a cookbook
@@ -248,6 +284,8 @@ class Kitchen:
             (self.recipes.dir / f"{rid}.json").unlink(missing_ok=True)
         for bid in bids:
             self.books.delete(bid)
+        self.settings["examples_removed"] = True     # no new examples later either
+        self.save_settings()
         return {"recipes": len(rids), "books": len(bids), "undo": self.remember_undo(before),
                 "kept": sum(1 for rid in self._example_files() if (self.recipes.dir / f"{rid}.json").exists())}
 
@@ -261,10 +299,7 @@ class Kitchen:
             rid = r.get("id") or slugify(r["name"])
             if (self.recipes.dir / f"{rid}.json").exists():
                 continue
-            r.setdefault("created_at", time.strftime("%Y-%m-%dT%H:%M:%S"))
-            r["updated_at"] = r["created_at"]
-            r["id"] = rid
-            self.write(r)
+            self._write_example(rid, r)
             n += 1
         return n
 
