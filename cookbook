@@ -9,7 +9,11 @@ if [ ! -x "$PY" ]; then
     echo "First run: setting up $HERE/.venv …"
     python3 -m venv "$HERE/.venv" && "$PY" -m pip install -q -e "$HERE" || exit 1
 fi
-if ! "$PY" -c "import starlette, uvicorn" 2>/dev/null; then
+# after an update (git pull), install whatever the new version needs (Pillow arrived in 0.3.0)
+STAMP="$HERE/.venv/.deps-$(sha1sum "$HERE/pyproject.toml" | cut -c1-12)"
+if [ ! -e "$STAMP" ] || ! "$PY" -c "import starlette, uvicorn, PIL" 2>/dev/null; then
+    echo "Updating what the Cookbook needs …"
     "$PY" -m pip install -q -e "$HERE" || exit 1
+    rm -f "$HERE"/.venv/.deps-* && touch "$STAMP"
 fi
 cd "$HERE" && exec "$PY" -m recipe_mcp.web "${@:-open}"

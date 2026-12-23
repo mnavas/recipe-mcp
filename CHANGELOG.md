@@ -46,6 +46,9 @@
   *Browse by group* section with a tile for every group.
 
 ### Fixed
+- **Updating is one `git pull`.** `./cookbook` now installs whatever a new version
+  needs. Someone coming from 0.2.0 never got Pillow, so adding a photo failed. The
+  README has a new *Updating to a new version* section.
 - After an update, a browser could keep running the old Cookbook page from its
   cache, so new features (like section headings) didn't show until a hard
   reload. The page now asks for each update's own script and styles.

@@ -59,6 +59,28 @@ once, unless you removed the examples. When a new version of the app improves an
 your copy is updated at the next start only if you never changed it. Photos you
 added stay.
 
+### Updating to a new version
+
+```bash
+cd recipe-mcp
+./cookbook stop          # if it's running
+git pull
+./cookbook               # installs anything new the version needs, then opens it
+```
+
+Your recipes, books, photos and cooking sessions aren't touched: they're in
+`~/.local/share/recipe-mcp`, outside this folder, and the update never changes a
+recipe you wrote or an example you edited. On that first start:
+
+- examples you never changed get the improved versions (and their times),
+- examples added since you set up arrive once, unless you removed the examples
+  (and one you delete later doesn't come back),
+- recipes you deleted stay deleted.
+
+Restart your MCP client (Claude Desktop, Claude Code) too, so it picks up the new
+tools. For an extra safety copy first:
+`cp -r ~/.local/share/recipe-mcp ~/recipe-mcp-backup`.
+
 - **Browse and edit.** Search, a readable recipe page, inline editing
   with autosave. Paste a whole ingredient list and it's split into rows.
   Deleting can be undone. Tags group your recipes: the home page shows every
