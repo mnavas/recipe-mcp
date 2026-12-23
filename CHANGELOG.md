@@ -43,6 +43,9 @@
   *Browse by group* section with a tile for every group.
 
 ### Fixed
+- After an update, a browser could keep running the old Cookbook page from its
+  cache, so new features (like section headings) didn't show until a hard
+  reload. The page now asks for each update's own script and styles.
 - With the Ask Claude panel open, the recipe page squeezed the method into a
   narrow column. Ingredients and method now stack when the recipe area is narrow.
 - The landing page scrolled sideways on phones (the install code blocks were

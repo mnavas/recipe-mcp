@@ -476,7 +476,13 @@ def describe_path(rel: str, text: str | None) -> dict:
 
 # ------------------------------------------------------------------ routes
 async def index(request: Request):
-    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+    # each script/style address carries its file's own stamp, so a browser fetches the new
+    # one after an update instead of running the copy it saved (that hid v0.5.0's headings)
+    page = (STATIC / "index.html").read_text(encoding="utf-8")
+    for name in ("app.css", "app.js"):
+        stamp = int((STATIC / name).stat().st_mtime)
+        page = page.replace(f"/static/{name}?v=1", f"/static/{name}?v={VERSION}-{stamp}")
+    return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
 
 
 async def state(request: Request):

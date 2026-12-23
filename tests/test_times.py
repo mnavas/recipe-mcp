@@ -163,3 +163,11 @@ def test_demo_book_pages_get_times_if_untouched(tmp_path, monkeypatch):
     k.upgrade_examples()
     assert k.books.get_recipe(bid, "no-knead-bread")["total_minutes"] == 1080
     assert k.demo_book_ids() == [bid]          # still counts as the untouched demo
+
+
+def test_page_asks_for_the_current_script(tmp_path, monkeypatch):
+    # a browser must not keep running an old app.js after an update
+    appmod, c = _client(tmp_path, monkeypatch)
+    page = c.get("/").text
+    assert "app.js?v=1\"" not in page and f"app.js?v={appmod.VERSION}-" in page
+    assert f"app.css?v={appmod.VERSION}-" in page
