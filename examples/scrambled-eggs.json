@@ -3,6 +3,8 @@
   "name": "Soft Scrambled Eggs",
   "servings": 2,
   "yield_unit": "serving",
+  "prep_minutes": 5,
+  "total_minutes": 10,
   "tags": [
     "breakfast",
     "eggs",

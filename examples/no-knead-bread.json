@@ -3,6 +3,8 @@
   "name": "No-Knead Bread",
   "servings": 1,
   "yield_unit": "loaf",
+  "prep_minutes": 15,
+  "total_minutes": 1080,
   "tags": [
     "bread",
     "beginner"

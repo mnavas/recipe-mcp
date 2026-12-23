@@ -3,6 +3,8 @@
   "name": "Fluffy Pancakes",
   "servings": 4,
   "yield_unit": "serving",
+  "prep_minutes": 10,
+  "total_minutes": 30,
   "tags": [
     "breakfast",
     "beginner"

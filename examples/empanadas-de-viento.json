@@ -3,6 +3,8 @@
   "name": "Empanadas de Viento",
   "servings": 12,
   "yield_unit": "empanada",
+  "prep_minutes": 40,
+  "total_minutes": 75,
   "tags": [
     "ecuadorian",
     "snack",

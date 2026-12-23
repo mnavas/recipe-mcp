@@ -3,6 +3,8 @@
   "name": "Mashed Potatoes",
   "servings": 4,
   "yield_unit": "serving",
+  "prep_minutes": 15,
+  "total_minutes": 40,
   "tags": [
     "side",
     "staple",

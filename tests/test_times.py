@@ -1,0 +1,149 @@
+"""Optional estimated times: prep (hands-on) and ready in (start to table)."""
+
+import json
+
+import pytest
+
+from recipe_mcp import display, publish, times
+from recipe_mcp.books import BookStore
+from recipe_mcp.storage import RecipeStore
+
+
+@pytest.fixture
+def store(tmp_path):
+    return RecipeStore(tmp_path)
+
+
+ING = [{"name": "bread flour", "amount": 500, "unit": "g"}]
+
+
+@pytest.mark.parametrize("text,mins", [
+    (90, 90), ("90", 90), ("45 min", 45), ("1 h 30", 90), ("1:30", 90), ("1½ h", 90),
+    ("1 hour 15 minutes", 75), ("2 days", 2880), ("3 horas", 180), ("", None), (0, None), (None, None),
+])
+def test_reads_times_the_way_people_write_them(text, mins):
+    assert times.minutes(text) == mins
+
+
+@pytest.mark.parametrize("bad", ["soon", "5 parsecs", "-3", "20 weeks"])
+def test_rejects_what_is_not_a_time(bad):
+    with pytest.raises(ValueError):
+        times.minutes(bad)
+
+
+def test_writes_times_back():
+    assert times.text(45) == "45 min"
+    assert times.text(90) == "1 h 30 min"
+    assert times.text(840) == "14 h"
+    assert times.text(1500) == "1 day 1 h"
+    assert times.summary({"prep_minutes": 20, "total_minutes": 840}) == "Prep 20 min · Ready in 14 h"
+    assert times.summary({}) == ""
+
+
+def test_store_saves_updates_and_clears(store):
+    r = store.save("Loaf", ING, steps=["Mix", "Bake"], prep_minutes="20 min", total_minutes="14 h")
+    assert (r["prep_minutes"], r["total_minutes"]) == (20, 840)
+    plain = store.save("Plain", ING)
+    assert "prep_minutes" not in plain and "total_minutes" not in plain   # optional: no keys at all
+    r = store.update("loaf", {"total_minutes": "1 day"})
+    assert r["total_minutes"] == 1440 and r["prep_minutes"] == 20
+    r = store.update("loaf", {"prep_minutes": None, "total_minutes": ""})
+    assert "prep_minutes" not in r and "total_minutes" not in r
+    assert "prep_minutes" not in store.get("loaf")
+    with pytest.raises(ValueError):
+        store.update("loaf", {"prep_minutes": "a while"})
+    assert {"id": "loaf"}.items() <= store.list()[0].items()
+
+
+def test_view_markdown_print_and_book(store, tmp_path):
+    r = store.save("Loaf", ING, steps=["Mix", "Bake"], prep_minutes=15, total_minutes=1080)
+    v = display.recipe_view(r)
+    assert v["times"]["total_minutes"] == {"minutes": 1080, "text": "18 h"}
+    books = BookStore(tmp_path, store)
+    b = books.create("Family")
+    ed = books.add_recipe(b["id"], r["id"])
+    assert ed["total_minutes"] == 1080
+    md = publish.book_markdown(books, b["id"])
+    assert "**Makes** 1 serving · Prep 15 min · Ready in 18 h" in md
+    html = publish.print_html("Family", books.recipes_in_order(b["id"]))
+    assert "Prep 15 min · Ready in 18 h" in html
+    # the edition can differ, and refreshing from the family recipe brings its times back
+    assert "prep_minutes" not in books.update_recipe(b["id"], r["id"], {"prep_minutes": 0})
+    store.update("loaf", {"total_minutes": 600})
+    ed = books.refresh_from_origin(b["id"], r["id"])
+    assert (ed["prep_minutes"], ed["total_minutes"]) == (15, 600)
+
+
+def test_mcp_tool_and_cli(tmp_path, monkeypatch, capsys):
+    from recipe_mcp import cli, server
+    monkeypatch.setattr(server, "_RECIPES", RecipeStore(tmp_path))
+    r = server.save_recipe("Rice", [{"name": "rice", "amount": 300, "unit": "g"}],
+                           steps=["Rinse", "Simmer 15 min"], prep_minutes="5 min", total_minutes=35)
+    assert (r["prep_minutes"], r["total_minutes"]) == (5, 35)
+    scaled = server.scale_stored_recipe("rice", factor=2, save_as="Rice for 8")
+    assert server.get_recipe(scaled["saved_recipe_id"])["total_minutes"] == 35
+    monkeypatch.setattr(cli, "_store", lambda: RecipeStore(tmp_path))
+    assert cli.main(["time", "rice", "--total", "40 min"]) == 0
+    assert "Prep 5 min · Ready in 40 min" in capsys.readouterr().out
+    cli.main(["show", "rice"])
+    assert "Prep 5 min · Ready in 40 min" in capsys.readouterr().out
+
+
+def _client(tmp_path, monkeypatch):
+    pytest.importorskip("starlette")
+    from starlette.testclient import TestClient
+    from recipe_mcp.web import app as appmod
+    monkeypatch.setattr(appmod, "K", appmod.Kitchen(str(tmp_path)))
+    return appmod, TestClient(appmod.create_app(), client=("127.0.0.1", 50000))
+
+
+def test_cookbook_page_saves_times(tmp_path, monkeypatch):
+    _, c = _client(tmp_path, monkeypatch)
+    body = {"name": "Toast", "servings": 1, "ingredients": [{"name": "bread", "amount": 1, "unit": "slice"}],
+            "steps": ["Toast it"], "prep_minutes": "", "total_minutes": "1:05"}
+    r = c.post("/api/recipes", json=body).json()
+    assert r["total_minutes"] == 65 and "prep_minutes" not in r
+    assert c.put(f"/api/recipes/{r['id']}", json={**body, "total_minutes": "soon"}).status_code == 400
+    r = c.put(f"/api/recipes/{r['id']}", json={**body, "total_minutes": 0}).json()
+    assert "total_minutes" not in r
+    card = next(x for x in c.get("/api/state").json()["recipes"] if x["id"] == r["id"])
+    assert "total_minutes" not in card
+
+
+def test_examples_have_times_and_old_copies_get_them(tmp_path, monkeypatch):
+    appmod, c = _client(tmp_path, monkeypatch)
+    k = appmod.K
+    rice = k.recipes.get("white-rice")
+    assert rice["total_minutes"] == 35
+    # a copy from before times existed, still untouched, gets the shipped estimate…
+    old = {x: y for x, y in rice.items() if x not in times.FIELDS}
+    k.write(old)
+    # …and one the cook changed is left alone
+    mine = {x: y for x, y in k.recipes.get("pancakes").items() if x not in times.FIELDS}
+    mine["notes"] = "Ours, with blueberries"
+    k.write(mine)
+    k.upgrade_examples()
+    assert k.recipes.get("white-rice")["total_minutes"] == 35
+    assert "total_minutes" not in k.recipes.get("pancakes")
+
+
+def test_import_reads_times(tmp_path, monkeypatch):
+    appmod, c = _client(tmp_path, monkeypatch)
+
+    async def fake_chat(run, **kw):
+        assert "total_minutes" in kw["json_schema"]["properties"]
+        yield {"type": "result", "structured": {
+            "ok": True, "name": "Stew", "servings": 4, "prep_minutes": 25, "total_minutes": 0,
+            "ingredients": [{"name": "beef", "amount": 800, "unit": "g"}], "steps": [{"text": "Simmer 2 h"}]}}
+
+    monkeypatch.setattr(appmod.claude, "chat", fake_chat)
+    d = c.post("/api/import", json={"text": "a stew"}).json()["draft"]
+    assert d["prep_minutes"] == 25 and "total_minutes" not in d
+
+
+def test_every_example_parses_with_times():
+    from pathlib import Path
+    for f in sorted((Path(__file__).parents[1] / "examples").glob("*.json")):
+        r = json.loads(f.read_text())
+        assert r.get("total_minutes"), f.name
+        assert not r.get("prep_minutes") or r["prep_minutes"] <= r["total_minutes"], f.name

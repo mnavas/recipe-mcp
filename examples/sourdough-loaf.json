@@ -3,6 +3,8 @@
   "name": "Sourdough Loaf",
   "servings": 1,
   "yield_unit": "loaf",
+  "prep_minutes": 30,
+  "total_minutes": 600,
   "tags": [
     "bread",
     "sourdough"

@@ -3,6 +3,8 @@
   "name": "Chocolate Chip Cookies",
   "servings": 60,
   "yield_unit": "cookie",
+  "prep_minutes": 20,
+  "total_minutes": 60,
   "tags": [
     "dessert",
     "baking",

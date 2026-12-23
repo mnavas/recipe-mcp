@@ -3,6 +3,8 @@
   "name": "Fresh Egg Pasta",
   "servings": 3,
   "yield_unit": "serving",
+  "prep_minutes": 30,
+  "total_minutes": 60,
   "tags": [
     "pasta",
     "italian",

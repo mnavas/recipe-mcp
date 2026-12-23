@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 from . import ingredients as ingredients_mod
-from . import sections, units
+from . import sections, times, units
 
 
 def _now() -> str:
@@ -73,7 +73,7 @@ class RecipeStore:
     def save(self, name: str, ingredients: list[dict], *, steps: list | None = None,
              step_sections: list[dict] | None = None, servings: float = 1, yield_unit: str = "serving", notes: str = "",
              tags: list[str] | None = None, source: str = "",
-             recipe_id: str | None = None) -> dict:
+             recipe_id: str | None = None, prep_minutes=None, total_minutes=None) -> dict:
         """Create a new recipe or overwrite an existing one (by id)."""
         rid = recipe_id or slugify(name)
         existing = self.get(rid) if self._path(rid).exists() else None
@@ -89,6 +89,7 @@ class RecipeStore:
             "notes": notes,
             "tags": list(tags or []),
             "source": source,
+            **times.clean({"prep_minutes": prep_minutes, "total_minutes": total_minutes}),
             "created_at": existing["created_at"] if existing else _now(),
             "updated_at": _now(),
         }
@@ -99,6 +100,7 @@ class RecipeStore:
         """Merge a partial update into a stored recipe."""
         recipe = self.get(recipe_id)
         patch = apply_patch_sections(recipe, patch)
+        times.clean(recipe, patch)
         recipe.update(patch)
         if not recipe.get("step_sections"):
             recipe.pop("step_sections", None)
@@ -161,6 +163,7 @@ class RecipeStore:
                 "tags": r.get("tags", []),
                 "n_ingredients": len(r.get("ingredients", [])),
                 "n_steps": len(r.get("steps", [])),
+                **times.of(r),
             })
         return out
 

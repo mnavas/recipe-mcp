@@ -11,7 +11,7 @@ import math
 import re
 from fractions import Fraction
 
-from . import altitude, ingredients, items, scaling, sections, units
+from . import altitude, ingredients, items, scaling, sections, times, units
 
 UNIT_MODES = ("as-written", "metric", "us")
 
@@ -373,6 +373,7 @@ def recipe_view(recipe: dict, *, factor=None, servings=None, weight=None,
         "factor": round(f, 6),
         "scale": scale,
         "servings": round(base_serv * f, 2),
+        "times": {k: {"minutes": recipe[k], "text": times.text(recipe[k])} for k in times.FIELDS if recipe.get(k)},
         "mode": mode,
         "ingredients": shown,
         "total_grams": round(total, 1) if total else None,

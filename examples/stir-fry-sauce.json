@@ -3,6 +3,8 @@
   "name": "All-Purpose Stir-Fry Sauce",
   "servings": 4,
   "yield_unit": "serving",
+  "prep_minutes": 5,
+  "total_minutes": 10,
   "tags": [
     "sauce",
     "asian",

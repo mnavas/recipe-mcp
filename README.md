@@ -66,6 +66,10 @@ added stay.
   editor gives each part its own heading, for ingredients and for steps.
   Scaling, cook mode, printed books and Claude keep them; baker's % covers
   only the dough.
+- **Fix it in place.** Forgot an ingredient or a step? The + between two rows
+  puts one right there.
+- **How long it takes.** Optional *Prep* and *Ready in* times ("20 min", "1 h 30")
+  on the recipe page, the cards, and printed books.
 - **Scale and convert live.** ½× 2× 3×, by servings or by total weight. Switch
   between *As written*, *Metric* and *US*. Each ingredient is shown the way it's
   usually measured (water in ml or cups, flour weighed), and you can tap an amount
@@ -109,6 +113,7 @@ recipe-mcp-cli export --book bread-at-altitude --format html --page a5 -o book.h
 recipe-mcp-cli export --tag bread -o bread.cookbook.zip   # share recipes
 recipe-mcp-cli import-package friends.cookbook.zip --dry-run
 recipe-mcp-cli measure sourdough-loaf "bread flour" volume      # flour in cups, not grams
+recipe-mcp-cli time no-knead-bread --prep "15 min" --total "18 h" # estimated times ("" clears)
 recipe-mcp-cli photos sourdough-loaf --add crumb.jpg --caption "An open crumb"
 recipe-mcp-cli photos sourdough-loaf --add shaped.jpg --step 5   # goes with step 5
 ```

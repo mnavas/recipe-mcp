@@ -3,6 +3,8 @@
   "name": "Basic Muffins",
   "servings": 12,
   "yield_unit": "muffin",
+  "prep_minutes": 15,
+  "total_minutes": 40,
   "tags": [
     "baking",
     "breakfast",

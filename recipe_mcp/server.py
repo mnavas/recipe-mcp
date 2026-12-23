@@ -12,7 +12,7 @@ from mcp.server.mcpserver import MCPServer
 from pathlib import Path
 
 from . import (altitude, assistant, books, conditions, config, display, photos, cooking, ingredients,
-               items, pans, publish, salt, scaling, sections, storage, temperature, units, yeast)
+               items, pans, publish, salt, scaling, sections, storage, temperature, times, units, yeast)
 
 mcp = MCPServer("recipe-mcp")
 
@@ -338,7 +338,8 @@ def save_recipe(name: str, ingredients_list: list[dict[str, Any]],
                 yield_unit: str = "serving", notes: str = "",
                 tags: list[str] | None = None, source: str = "",
                 recipe_id: str | None = None,
-                step_sections: list[dict[str, Any]] | None = None) -> dict:
+                step_sections: list[dict[str, Any]] | None = None,
+                prep_minutes: Any = None, total_minutes: Any = None) -> dict:
     """Save a recipe (or overwrite one with the same id).
 
     Each ingredient: {name, amount, unit}. `servings` is the base yield used
@@ -350,11 +351,16 @@ def save_recipe(name: str, ingredients_list: list[dict[str, Any]],
     {"text": "...", "section": "Filling"} or with heading rows the same way; they
     are stored as plain text plus step_sections [{title, start (0-based)}].
     Ingredient and step sections are independent.
+
+    Times are optional estimates: `prep_minutes` is hands-on work, `total_minutes`
+    is start to table, waiting included ("ready in"). Minutes, or text like
+    "1 h 30" / "45 min".
     """
     return _RECIPES.save(name, ingredients_list, steps=steps, step_sections=step_sections,
                          servings=servings,
                          yield_unit=yield_unit, notes=notes, tags=tags,
-                         source=source, recipe_id=recipe_id)
+                         source=source, recipe_id=recipe_id,
+                         prep_minutes=prep_minutes, total_minutes=total_minutes)
 
 
 @mcp.tool()
@@ -383,7 +389,8 @@ def delete_recipe(recipe_id: str) -> dict:
 
 @mcp.tool()
 def update_recipe(recipe_id: str, patch: dict[str, Any]) -> dict:
-    """Patch fields of a stored recipe (name, ingredients, steps, notes, tags...).
+    """Patch fields of a stored recipe (name, ingredients, steps, notes, tags,
+    prep_minutes, total_minutes...). A time set to null or 0 removes it.
 
     Sections work as in save_recipe. Plain steps keep the current step_sections;
     send step_sections (or sections inline in steps) to change them, [] to remove."""
@@ -448,7 +455,8 @@ def scale_stored_recipe(recipe_id: str, servings: float | None = None,
                               servings=target.get("servings", recipe.get("servings", 1)),
                               yield_unit=recipe.get("yield_unit", "serving"),
                               notes=f"Scaled from {recipe['name']} (×{round(f, 3)})",
-                              tags=recipe.get("tags"), source=recipe.get("source", ""))
+                              tags=recipe.get("tags"), source=recipe.get("source", ""),
+                              **times.of(recipe))
         result["saved_recipe_id"] = saved["id"]
     return result
 

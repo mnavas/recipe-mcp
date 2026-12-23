@@ -25,6 +25,7 @@ import shutil
 import time
 from pathlib import Path
 
+from . import times
 from .storage import RecipeStore, apply_patch_sections, slugify
 
 STATUSES = ("draft", "edited", "ready")
@@ -211,6 +212,7 @@ class BookStore:
         patch.pop("id", None)
         patch.pop("origin", None)
         patch = apply_patch_sections(r, patch)
+        times.clean(r, patch)
         if "status" in patch and patch["status"] not in STATUSES:
             raise ValueError(f"status must be one of {', '.join(STATUSES)}")
         r.update(patch)
@@ -234,6 +236,11 @@ class BookStore:
             r["step_sections"] = src["step_sections"]
         else:
             r.pop("step_sections", None)
+        for f in times.FIELDS:
+            if src.get(f):
+                r[f] = src[f]
+            else:
+                r.pop(f, None)
         r["origin_updated_at"] = src.get("updated_at")
         r["status"] = "draft"
         r["updated_at"] = _now()

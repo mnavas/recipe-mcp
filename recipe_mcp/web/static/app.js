@@ -278,7 +278,7 @@ function renderList() {
       <a class="rrow ${r.id === cur ? "on" : ""}" href="${recipeHash(r.id)}" style="--i:${Math.min(i, 20)}">
         ${tile(r.name, false, r.cover)}
         <div style="min-width:0"><div class="rname">${esc(r.name)}</div>
-        <div class="rmeta">${esc(makes(r.servings, r.yield_unit))}${r.tags.length ? " · " + esc(r.tags.slice(0, 2).join(", ")) : ""}</div></div>
+        <div class="rmeta">${esc(makes(r.servings, r.yield_unit))}${r.total_minutes || r.prep_minutes ? " · " + esc(dur(r.total_minutes || r.prep_minutes)) : ""}${r.tags.length ? " · " + esc(r.tags.slice(0, r.total_minutes || r.prep_minutes ? 1 : 2).join(", ")) : ""}</div></div>
         ${cooking.has(r.id) ? '<span class="cooking-dot" title="Cooking now"></span>' : ""}
       </a>`).join("")
     : `<div class="none">${d.recipes.length ? `Nothing matches “${esc(S.q || S.tag)}”.<br><button class="btn small" id="clearQ" style="margin-top:10px">Show all recipes</button>` : "No recipes yet."}</div>`;
@@ -317,7 +317,7 @@ function renderHome() {
   const card = (r, i) => `
     <a class="rcard" href="${recipeHash(r.id)}" style="--i:${i}">
       ${tile(r.name, true, r.cover)}
-      <div><h3>${esc(r.name)}</h3><div class="rmeta">${esc(makes(r.servings, r.yield_unit))} · ${r.n_ingredients} ingredients · ${r.n_steps} steps</div></div>
+      <div><h3>${esc(r.name)}</h3><div class="rmeta">${esc(makes(r.servings, r.yield_unit))} · ${r.total_minutes || r.prep_minutes ? `${ic("timer", "s")} ${esc(r.total_minutes ? dur(r.total_minutes) : "prep " + dur(r.prep_minutes))}` : `${r.n_ingredients} ingredients · ${r.n_steps} steps`}</div></div>
       <div class="tags">${r.tags.slice(0, 3).map((t) => `<span class="minitag">${esc(t)}</span>`).join("")}</div>
     </a>`;
   const filt = S.q || S.tag;
@@ -586,6 +586,8 @@ function renderRecipe() {
     ${bk && r.headnote ? `<p class="headnote">${esc(r.headnote)}</p>` : ""}
     <div class="r-meta">
       <span>Makes <b>${esc(makes(base, r.yield_unit))}</b></span>
+      ${r.prep_minutes ? `<span title="Hands-on time">${ic("timer", "s")} Prep <b>${dur(r.prep_minutes)}</b></span>` : ""}
+      ${r.total_minutes ? `<span title="From starting to eating, waiting included">${r.prep_minutes ? "" : ic("timer", "s") + " "}Ready in <b>${dur(r.total_minutes)}</b></span>` : ""}
       <span>${r.ingredients.length} ingredients</span><span>${r.steps.length} steps</span>
       ${v.total_grams ? `<span>${num(v.total_grams * (1 / f))} g in all</span>` : ""}
     </div>
@@ -789,7 +791,31 @@ function withHeads(rows, titleOf) {
   });
   return out;
 }
-function blankRecipe() { return { name: "", servings: 4, yield_unit: "serving", tags: [], ingredients: [{ amount: "", unit: "g", name: "" }], steps: [{ t: "", o: null }], notes: "", source: "", photos: [] }; }
+function blankRecipe() { return { name: "", servings: 4, yield_unit: "serving", tags: [], ingredients: [{ amount: "", unit: "g", name: "" }], steps: [{ t: "", o: null }], notes: "", source: "", photos: [], prep_minutes: "", total_minutes: "" }; }
+
+/* how long a recipe takes (recipe_mcp/times.py does the same on the server, which has the last word) */
+function dur(m) {
+  m = Math.round(Number(m) || 0); if (!m) return "";
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60, out = [];
+  if (d) out.push(`${d} day${d > 1 ? "s" : ""}`); if (h) out.push(`${h} h`); if (mm && !d) out.push(`${mm} min`);
+  return out.join(" ");
+}
+const DUR_UNIT = { d: 1440, day: 1440, days: 1440, h: 60, hr: 60, hrs: 60, hour: 60, hours: 60, m: 1, min: 1, mins: 1, minute: 1, minutes: 1,
+  "día": 1440, "días": 1440, dia: 1440, dias: 1440, hora: 60, horas: 60, minuto: 1, minutos: 1 };
+function parseDur(v) {  // → minutes, 0 for empty, null for "that isn't a time"
+  const s = String(v ?? "").trim().toLowerCase(); if (!s) return 0;
+  const c = s.match(/^(\d+):(\d{1,2})$/); if (c) return Number(c[1]) * 60 + Number(c[2]);
+  const re = /(\d+(?:[.,]\d+)?[½¼¾⅓⅔]?|[½¼¾⅓⅔])\s*([a-zá-ú]+)?/g;
+  if (s.replace(re, "").replace(/\band\b|\by\b|[\s,+]/g, "")) return null;
+  let t = 0, any = false;
+  for (const [, n, u] of s.matchAll(re)) {
+    if (u && !DUR_UNIT[u]) return null;
+    const fr = FRAC[n.slice(-1)] || 0, base = fr ? n.slice(0, -1) : n;
+    t += ((base ? parseFloat(base.replace(",", ".")) : 0) + fr) * (u ? DUR_UNIT[u] : 1); any = true;
+  }
+  return any ? Math.round(t) : null;
+}
+function timesText(r) { return [["prep_minutes", "Prep"], ["total_minutes", "Ready in"]].filter(([k]) => r[k]).map(([k, l]) => `${l} ${dur(r[k])}`).join(" · "); }
 function editable(r) {
   return {
     name: r.name || "", servings: r.servings ?? 1, yield_unit: r.yield_unit || "serving", tags: [...(r.tags || [])],
@@ -800,6 +826,7 @@ function editable(r) {
       .map((p) => (p.h !== undefined ? p : typeof p[0] === "string" ? { t: p[0], o: r.id ? p[1] : null } : { t: p[0].t, o: p[0].o ?? null })); })(),
     photos: (r.photos || []).map((p) => ({ ...p })),
     notes: r.notes || "", source: r.source || "",
+    prep_minutes: dur(r.prep_minutes), total_minutes: dur(r.total_minutes),
     headnote: r.headnote || "", editor_notes: r.editor_notes || "", status: r.status || "draft",
   };
 }
@@ -850,17 +877,19 @@ function renderEditor() {
     <div class="fields">
       <label class="field"><span>Makes</span><input class="in" id="eServ" inputmode="decimal" style="width:80px" value="${esc(num(d.servings))}"></label>
       <label class="field"><span>of</span><input class="in" id="eYield" list="yields" style="width:130px" value="${esc(d.yield_unit)}" placeholder="servings"></label>
+      <label class="field time-f" title="Hands-on time: measuring, chopping, kneading"><span>Prep <i class="opt">optional</i></span><input class="in" id="ePrep" style="width:110px" value="${esc(d.prep_minutes || "")}" placeholder="20 min"><em class="tnote" id="ePrepN"></em></label>
+      <label class="field time-f" title="From starting to eating, waiting included: rising, resting, baking"><span>Ready in <i class="opt">optional</i></span><input class="in" id="eTotal" style="width:110px" value="${esc(d.total_minutes || "")}" placeholder="1 h 30"><em class="tnote" id="eTotalN"></em></label>
       <div class="field" style="flex:1"><span>Tags</span><div class="tagsin" id="eTags">${d.tags.map((t, i) => `<span class="chip">${esc(t)}<button data-i="${i}" aria-label="Remove ${esc(t)}">${ic("x", "s")}</button></span>`).join("")}<input id="eTagIn" placeholder="${d.tags.length ? "" : "bread, quick, vegetarian…"}" list="taglist"></div></div>
     </div>
     <datalist id="yields">${["serving", "loaf", "cookie", "muffin", "pizza", "cake", "batch", "jar", "piece"].map((y) => `<option value="${y}">`).join("")}</datalist>
     <datalist id="taglist">${(S.data?.tags || []).map(([t]) => `<option value="${esc(t)}">`).join("")}</datalist>
     <datalist id="units">${UNITS.map((u) => `<option value="${u}">`).join("")}</datalist>
     <div class="edit-grid">
-      <section class="edit-sec"><h3>Ingredients <span class="hint">Amount, unit, name · paste a whole list into a name box</span></h3>
+      <section class="edit-sec"><h3>Ingredients <span class="hint">Amount, unit, name · missed one? use the + between rows · paste a whole list into a name box</span></h3>
         <div class="erows" id="eIngs"></div>
         <div class="addrows"><button class="btn small addrow" id="addIng">${ic("plus", "s")} Add ingredient</button>
           <button class="btn small ghost addrow" id="addIngSec" title="For recipes in parts: “Dough” and “Filling”, “Sauce” and “Meat”">${ic("plus", "s")} Add section</button></div></section>
-      <section class="edit-sec"><h3>Method <span class="hint">One step per box · write times as numbers (“rest 30 min”) to get timers</span></h3>
+      <section class="edit-sec"><h3>Method <span class="hint">One step per box · the + between steps adds one there · write times as numbers (“rest 30 min”) to get timers</span></h3>
         <div class="erows" id="eSteps"></div>
         <div class="addrows"><button class="btn small addrow" id="addStep">${ic("plus", "s")} Add step</button>
           <button class="btn small ghost addrow" id="addStepSec" title="For methods in parts: make the dough, make the filling, assemble">${ic("plus", "s")} Add section</button></div></section>
@@ -875,6 +904,19 @@ function renderEditor() {
   renderStepRows();
   const bind = (id, key, conv = (x) => x) => ($(id).oninput = (ev) => { d[key] = conv(ev.target.value); changed(); });
   bind("#eName", "name"); bind("#eServ", "servings"); bind("#eYield", "yield_unit"); bind("#eNotes", "notes"); bind("#eSource", "source");
+  // times: say how it was read ("= 1 h 30 min") or that it wasn't, as they type
+  [["#ePrep", "prep_minutes"], ["#eTotal", "total_minutes"]].forEach(([id, key]) => {
+    const inp = $(id), note = $(id + "N");
+    const show = () => {
+      const m = parseDur(inp.value), typed = inp.value.trim();
+      inp.classList.toggle("bad", m === null);
+      note.textContent = m === null ? "try “45 min” or “1 h 30”" : m && typed !== dur(m) ? `= ${dur(m)}` : "";
+      note.classList.toggle("bad", m === null);
+    };
+    inp.oninput = () => { d[key] = inp.value; show(); changed(); };
+    inp.onblur = () => { const m = parseDur(inp.value); if (m) { inp.value = d[key] = dur(m); show(); } };
+    show();
+  });
   autosize($("#eNotes"));
   if (e.book) {
     bind("#eHead", "headnote"); bind("#eEdNotes", "editor_notes"); autosize($("#eHead")); autosize($("#eEdNotes"));
@@ -936,6 +978,17 @@ function parseIngLine(line) {
   return { amount: amt ? num(parseAmount(amt) ?? amt) : "", unit: unit || "count", name };
 }
 
+// the spot between two rows: hover (or, on a phone, the small +) to put a row right there
+function insHTML(i, what) {
+  return `<button class="ins" data-at="${i}" title="Insert ${what} here" aria-label="Insert ${what} here"><span>${ic("plus", "s")} ${what[0].toUpperCase() + what.slice(1)} here</span></button>`;
+}
+function bindIns(box, arr, blank, rerender, sel, inner) {
+  $$(".ins", box).forEach((b) => (b.onclick = () => {
+    const at = Number(b.dataset.at);
+    arr.splice(at, 0, blank(at)); changed(); rerender(); focusRow(sel, at, inner);
+  }));
+}
+
 function secRowHTML(row, i, what) {
   return `
     <div class="erow sec-row" data-i="${i}" draggable="false">
@@ -955,14 +1008,16 @@ function bindSecRow(row, arr, i, rerender, sel) {
 function renderIngRows() {
   const d = S.edit.data;
   const box = $("#eIngs");
-  box.innerHTML = d.ingredients.map((g, i) => g.h !== undefined ? secRowHTML(g, i, "Dough, Filling, Sauce") : `
+  box.innerHTML = d.ingredients.map((g, i) => (i ? insHTML(i, "ingredient") : "") + (g.h !== undefined ? secRowHTML(g, i, "Dough, Filling, Sauce") : `
     <div class="erow" data-i="${i}" draggable="false">
       <span class="grip" title="Drag to reorder">${ic("grip", "s")}</span>
       <input class="in amount" value="${esc(g.amount)}" placeholder="0" inputmode="decimal" aria-label="Amount">
       <input class="in unit" value="${esc(g.unit)}" list="units" placeholder="unit" aria-label="Unit">
       <input class="in name" value="${esc(g.name)}" placeholder="ingredient" aria-label="Ingredient">
       <button class="iconbtn x" title="Remove">${ic("x", "s")}</button>
-    </div>`).join("");
+    </div>`)).join("");
+  // a new row takes the unit of the ingredient above it (a heading above: grams)
+  bindIns(box, d.ingredients, (at) => ({ amount: "", unit: (d.ingredients[at - 1] && d.ingredients[at - 1].unit) || "g", name: "" }), renderIngRows, "#eIngs", ".amount");
   $$(".erow", box).forEach((row) => {
     const i = Number(row.dataset.i);
     const g = d.ingredients[i];
@@ -991,14 +1046,15 @@ function renderStepRows() {
   const d = S.edit.data;
   const box = $("#eSteps");
   let n = 0;
-  box.innerHTML = d.steps.map((s, i) => s.h !== undefined ? secRowHTML(s, i, "Make the dough") : (n++, `
+  box.innerHTML = d.steps.map((s, i) => (i ? insHTML(i, "step") : "") + (s.h !== undefined ? secRowHTML(s, i, "Make the dough") : (n++, `
     <div class="erow step-row" data-i="${i}">
       <span class="grip" title="Drag to reorder">${ic("grip", "s")}</span>
       <span class="n">${n}</span>
       <textarea class="in" rows="1" placeholder="What to do…" aria-label="Step ${n}">${esc(s.t)}</textarea>
       ${stepPhotoThumbs(d, s)}
       <button class="iconbtn x" title="Remove">${ic("x", "s")}</button>
-    </div>`)).join("");
+    </div>`))).join("");
+  bindIns(box, d.steps, () => ({ t: "", o: null }), renderStepRows, "#eSteps", "textarea");
   $$(".erow", box).forEach((row) => {
     const i = Number(row.dataset.i);
     if (d.steps[i].h !== undefined) return bindSecRow(row, d.steps, i, renderStepRows, "#eSteps");
@@ -1051,7 +1107,8 @@ function payload() {
     return { ...p, step: at < 0 ? null : at };
   });
   const sent = d.steps.filter((x) => x.h !== undefined || x.t.trim()).map((x) => (x.h !== undefined ? { section: x.h } : x.t));
-  return { ...d, steps: sent, photos, _sent: steps,
+  const mins = (v) => { const m = parseDur(v); return m === null ? v : m; };
+  return { ...d, steps: sent, photos, _sent: steps, prep_minutes: mins(d.prep_minutes), total_minutes: mins(d.total_minutes),
     servings: d.servings, ingredients: d.ingredients.map((g) => (g.h !== undefined ? { section: g.h } : { ...g, amount: g.amount === "" ? "" : (parseAmount(g.amount) ?? g.amount) })) };
 }
 

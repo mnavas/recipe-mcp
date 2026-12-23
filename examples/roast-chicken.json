@@ -3,6 +3,8 @@
   "name": "Roast Chicken",
   "servings": 4,
   "yield_unit": "serving",
+  "prep_minutes": 15,
+  "total_minutes": 105,
   "tags": [
     "main",
     "chicken",

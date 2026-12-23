@@ -32,6 +32,7 @@ from starlette.staticfiles import StaticFiles
 from .. import config as config_mod
 from .. import photos as photos_mod
 from .. import sections as sections_mod
+from .. import times as times_mod
 from .. import publish
 from ..books import STATUSES, UNIT_STYLES, BookStore
 from ..cooking import CookingStore
@@ -166,6 +167,13 @@ class Kitchen:
                 new["photos"] = photos_mod.clean(r["photos"], len(new.get("steps") or []))
             self.write(new)
             n += 1
+        # untouched examples from before times existed get the shipped estimates
+        files = self._example_files()
+        for rid in self.example_ids():
+            ex, p = files[rid], self.recipes.dir / f"{rid}.json"
+            r = json.loads(p.read_text(encoding="utf-8"))
+            if times_mod.of(ex) and not times_mod.of(r):
+                self.write({**r, **times_mod.of(ex)})
         if n:
             demo = self.demo_book_ids()               # the demo book still as it came
             for bid in demo:
@@ -278,7 +286,7 @@ class Kitchen:
                         "servings": r.get("servings", 1), "yield_unit": r.get("yield_unit", "serving"),
                         "tags": r.get("tags", []), "n_ingredients": len(r.get("ingredients", [])),
                         "n_steps": len(r.get("steps", [])), "updated_at": r.get("updated_at", ""),
-                        "cover": _cover(r),
+                        "cover": _cover(r), **times_mod.of(r),
                         "search": " ".join([r.get("name", ""), " ".join(r.get("tags", [])),
                                             " ".join(i.get("name", "") for i in r.get("ingredients", [])),
                                             r.get("notes", "")]).lower()})
@@ -406,6 +414,13 @@ def clean_recipe(body: dict, existing: dict | None = None) -> dict:
         r.pop("step_sections", None)
     r["notes"] = str(body.get("notes", r.get("notes", "")) or "")
     r["source"] = str(body.get("source", r.get("source", "")) or "")
+    for f in times_mod.FIELDS:  # "1 h 30", "45 min" or minutes; empty removes it
+        if f in body:
+            v = times_mod.minutes(body[f])
+            if v:
+                r[f] = v
+            else:
+                r.pop(f, None)
     tags = body.get("tags", r.get("tags", [])) or []
     seen, out = set(), []
     for t in tags:
@@ -1183,6 +1198,8 @@ IMPORT_SCHEMA = {
         "notes": {"type": "string"},
         "tags": {"type": "array", "items": {"type": "string"}},
         "source": {"type": "string"},
+        "prep_minutes": {"type": "integer", "description": "hands-on time in minutes, if the recipe says or it can be estimated; 0 if unknown"},
+        "total_minutes": {"type": "integer", "description": "start to table in minutes, waiting included; 0 if unknown"},
     },
     "required": ["ok", "name", "ingredients", "steps"],
 }
@@ -1209,6 +1226,8 @@ Turn it into a structured recipe. DO NOT save it: only return it.
 - sections: if the recipe is made of parts with their own ingredients or method
   ("For the dough", "Filling", "Sauce", "To serve"), put the part's short name in
   each ingredient's and step's section, as the recipe names it. Otherwise leave it empty.
+- prep_minutes / total_minutes: as the recipe states them (prep / total or "ready
+  in"); if it doesn't, a fair estimate from the steps, or 0 when you can't tell.
 - tags: 2-4 short lowercase words (bread, dessert, quick, vegetarian…).
 - source: the link, or the book/person if mentioned.
 If there is no recipe, set ok to false and say why in problem."""
@@ -1250,6 +1269,15 @@ If there is no recipe, set ok to false and say why in problem."""
     data["steps"] = texts
     if secs:
         data["step_sections"] = secs
+    for f in times_mod.FIELDS:
+        try:
+            v = times_mod.minutes(data.get(f))
+        except ValueError:
+            v = None
+        if v:
+            data[f] = v
+        else:
+            data.pop(f, None)
     return JSONResponse({"draft": data})
 
 

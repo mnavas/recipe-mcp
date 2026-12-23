@@ -321,6 +321,18 @@ sections, say which: `set_recipe_ingredient_unit("empanadas", "table salt", "g",
 Editing plain steps keeps the step sections; send `step_sections` (or headings
 inline) to change them, or `step_sections: []` to remove them.
 
+### How long it takes: `prep_minutes`, `total_minutes`
+Both optional estimates, in minutes. `prep_minutes` is hands-on work;
+`total_minutes` is start to table, waiting included ("ready in"). Text works too.
+```python
+save_recipe("No-Knead Bread", [...], steps=[...], prep_minutes="15 min", total_minutes="18 h")
+# stored as: "prep_minutes": 15, "total_minutes": 1080
+update_recipe("no-knead-bread", {"total_minutes": "1 day"})   # 1440
+update_recipe("no-knead-bread", {"prep_minutes": None})       # removes it
+```
+`list_recipes()` includes them, and `recipe_view` / printed books show
+"Prep 15 min · Ready in 18 h". A recipe without them stays without them.
+
 ### `list_recipes()` / `search_recipes(query)` / `get_recipe(id)`
 ```python
 search_recipes("bread")        # by name, tag, ingredient, note or source

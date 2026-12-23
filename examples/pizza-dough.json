@@ -3,6 +3,8 @@
   "name": "Neapolitan-Style Pizza Dough",
   "servings": 4,
   "yield_unit": "pizza",
+  "prep_minutes": 20,
+  "total_minutes": 480,
   "tags": [
     "pizza",
     "bread",

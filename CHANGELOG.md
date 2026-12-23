@@ -1,8 +1,22 @@
 # Changelog
 
-## 0.5.0 — 2026-12-23 · Recipes in parts, and room for many groups
+## 0.5.0 — 2026-12-23 · Recipes in parts, times, and room for many groups
 
 ### New
+- **Insert a row anywhere.** Forgot an ingredient? Point between two rows and
+  click *+ Ingredient here*; on a phone, tap the small + between the rows. The
+  same works for steps, and the new row lands in the section it's in.
+  *(User feedback.)*
+- **How long it takes, optionally.** A recipe can carry *Prep* (hands-on) and
+  *Ready in* (start to table, waiting included). Write them as people do, like
+  "20 min", "1 h 30", "1:30" or "2 days"; the editor shows how it read them. They show on
+  the recipe page, the recipe cards and list, printed books and Markdown. Import
+  reads them from the recipe, or estimates them. All 17 examples come with
+  estimates, and untouched examples in an existing cookbook get them too.
+  *(User feedback.)*
+- **MCP and CLI times:** `save_recipe` and `update_recipe` take `prep_minutes` and
+  `total_minutes` (minutes or text; null or 0 removes one); `recipe-mcp-cli time
+  <id> --prep "20 min" --total "14 h"`; `show` prints them.
 - **Sections inside a recipe.** A recipe made of parts (dough and filling, sauce
   and meat, cake and frosting) can give each part its own ingredients and its own
   steps under a heading. In the editor, *Add section* puts a heading row in the

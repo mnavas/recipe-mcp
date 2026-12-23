@@ -20,7 +20,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from . import display, photos as photos_mod, sections, temperature
+from . import display, photos as photos_mod, sections, temperature, times
 from .books import DEFAULT_STYLE, BookStore
 from .storage import RecipeStore, slugify
 
@@ -87,6 +87,7 @@ def styled_recipe(r: dict, style: dict) -> dict:
         "id": r.get("id"), "name": r.get("name", ""), "headnote": r.get("headnote", ""),
         "makes": f"{display.number_text(float(r.get('servings') or 1))} "
                  f"{_plural(r.get('yield_unit') or 'serving', float(r.get('servings') or 1))}",
+        "times": times.summary(r),
         "ingredients": ings,
         "steps": [temps(s, st["temperature"]) for s in r.get("steps", [])],
         "step_titles": sections.step_section_titles(len(r.get("steps") or []), r.get("step_sections")),
@@ -311,7 +312,7 @@ def _md_recipe(s: dict, level: int = 2) -> str:
         out += _md_img(dish[0]) + [""]
     if s["headnote"]:
         out += [f"*{s['headnote'].strip()}*", ""]
-    out += [f"**Makes** {s['makes']}", "", f"{h}# Ingredients", ""]
+    out += [f"**Makes** {s['makes']}" + (f" · {s['times']}" if s.get("times") else ""), "", f"{h}# Ingredients", ""]
     prev = None
     for i in s["ingredients"]:
         if i.get("section") != prev:
@@ -435,7 +436,7 @@ def print_html(title: str, sections: list[tuple[dict, list[dict]]], *, subtitle:
   {fig(dish[0], "hero") if dish else ""}
   <h2>{e(s["name"])}</h2>
   {f'<p class="head">{e(s["headnote"])}</p>' if s["headnote"] else ""}
-  <p class="makes">Makes {e(s["makes"])}</p>
+  <p class="makes">Makes {e(s["makes"])}{f' · {e(s["times"])}' if s.get("times") else ""}</p>
   <div class="cols"><ul class="ings">{ings}</ul><ol class="steps">{steps}</ol></div>
   {f'<p class="notes">{e(s["notes"])}</p>' if s["notes"].strip() else ""}
   {f'<div class="more">{"".join(fig(p, "small") for p in dish[1:])}</div>' if len(dish) > 1 else ""}

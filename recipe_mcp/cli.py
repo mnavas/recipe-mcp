@@ -16,7 +16,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import ingredients, sections, units
+from . import ingredients, sections, times, units
 
 
 def _convert(args) -> int:
@@ -97,6 +97,8 @@ def _show(args) -> int:
     print(f"# {r['name']}  ({r['servings']:g} {r['yield_unit']})")
     if r.get("tags"):
         print("tags:", ", ".join(r["tags"]))
+    if times.summary(r):
+        print(times.summary(r))
     print("\nIngredients:")
     for g in sections.ingredient_groups(r["ingredients"]):
         if g["title"]:
@@ -125,7 +127,7 @@ def _import(args) -> int:
             data["name"], data["ingredients"], steps=data.get("steps"),
             step_sections=data.get("step_sections"), servings=data.get("servings", 1), yield_unit=data.get("yield_unit", "serving"),
             notes=data.get("notes", ""), tags=data.get("tags"), source=data.get("source", ""),
-            recipe_id=data.get("id"))
+            recipe_id=data.get("id"), **times.of(data))
         print(f"saved recipe '{r['id']}'")
     return 0
 
@@ -259,6 +261,21 @@ def _measure(args) -> int:
     return 0
 
 
+def _time(args) -> int:
+    patch = {}
+    if args.prep is not None:
+        patch["prep_minutes"] = args.prep
+    if args.total is not None:
+        patch["total_minutes"] = args.total
+    if not patch:
+        print("Give --prep and/or --total (e.g. --prep \"20 min\" --total \"1 h 30\"; \"\" clears)", file=sys.stderr)
+        return 2
+    r = (_books_store().update_recipe(args.book, args.recipe, patch) if args.book
+         else _store().update(args.recipe, patch))
+    print(f"{r['name']}: {times.summary(r) or 'no time estimate'}")
+    return 0
+
+
 def _import_package(args) -> int:
     from pathlib import Path
     from . import publish
@@ -348,6 +365,13 @@ def build_parser() -> argparse.ArgumentParser:
     me.add_argument("--book", help="the book's edition of the recipe")
     me.add_argument("--section", help="which section, when the ingredient is in two (e.g. Dough)")
     me.set_defaults(func=_measure)
+
+    ti = sub.add_parser("time", help="set a recipe's estimated prep and ready-in times")
+    ti.add_argument("recipe", help="recipe id")
+    ti.add_argument("--prep", help="hands-on time, e.g. \"20 min\" (\"\" removes it)")
+    ti.add_argument("--total", help="start to table, waiting included, e.g. \"14 h\" (\"\" removes it)")
+    ti.add_argument("--book", help="the book's edition of the recipe")
+    ti.set_defaults(func=_time)
 
     ph = sub.add_parser("photos", help="list, add, caption or remove a recipe's photos")
     ph.add_argument("recipe", help="recipe id")

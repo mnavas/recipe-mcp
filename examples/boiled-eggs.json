@@ -3,6 +3,7 @@
   "name": "Boiled Eggs",
   "servings": 2,
   "yield_unit": "serving",
+  "total_minutes": 20,
   "tags": [
     "eggs",
     "beginner",
