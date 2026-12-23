@@ -291,6 +291,36 @@ save_recipe(
 # → stored recipe incl. "id": "sourdough-loaf"
 ```
 
+### Recipes in parts: sections
+Many recipes have their own ingredients and method for each part: dough and
+filling, sauce and meat, cake and frosting. Give an ingredient a `section`, or put
+a heading row in the list; it applies to the lines after it. Steps work the same
+way. Ingredient sections and step sections don't have to match.
+```python
+save_recipe(
+    "Empanadas",
+    [{"section": "Dough"},
+     {"name": "all-purpose flour", "amount": 500, "unit": "g"},
+     {"name": "table salt",        "amount": 1,   "unit": "tsp"},
+     {"section": "Filling"},
+     {"name": "queso fresco",      "amount": 250, "unit": "g"},
+     {"name": "table salt",        "amount": 0.5, "unit": "tsp"}],
+    steps=[{"text": "Mix the dough", "section": "Dough"}, "Rest 30 min",
+           {"text": "Crumble the cheese", "section": "Filling"},
+           {"text": "Fill, seal and fry", "section": "Shape and fry"}],
+    servings=12, yield_unit="empanada")
+# stored as:
+#   ingredients: [{"name": "all-purpose flour", ..., "section": "Dough"}, ...]
+#   steps: ["Mix the dough", "Rest 30 min", "Crumble the cheese", "Fill, seal and fry"]
+#   step_sections: [{"title": "Dough", "start": 0}, {"title": "Filling", "start": 2},
+#                   {"title": "Shape and fry", "start": 3}]
+```
+Scaling, cook-along, printed books and Markdown keep the sections. Baker's % is
+worked out only for the sections with flour. When the same ingredient is in two
+sections, say which: `set_recipe_ingredient_unit("empanadas", "table salt", "g", section="Filling")`.
+Editing plain steps keeps the step sections; send `step_sections` (or headings
+inline) to change them, or `step_sections: []` to remove them.
+
 ### `list_recipes()` / `search_recipes(query)` / `get_recipe(id)`
 ```python
 search_recipes("bread")        # by name, tag, ingredient, note or source
@@ -304,7 +334,7 @@ update_recipe("pancakes", {"steps": ["Mix dry", "Mix wet", "Combine", "Cook"]})
 delete_recipe("old-recipe")    # → {"deleted": true, "recipe_id": "old-recipe"}
 ```
 
-### `set_recipe_ingredient_unit(recipe_id, ingredient, new_unit)`
+### `set_recipe_ingredient_unit(recipe_id, ingredient, new_unit, section?)`
 Change how an ingredient is stored, converting the amount (incl. weight↔volume):
 ```python
 set_recipe_ingredient_unit("pancakes", "all-purpose flour", "g")

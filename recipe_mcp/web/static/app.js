@@ -109,6 +109,7 @@ const S = {
   cook: null,            // cooking session payload
   cookIdx: 0,
   tag: store.get("cb-tag", null),
+  tagsOpen: store.get("cb-tags-open", false),
   q: "",
   bakers: store.get("cb-bakers", true),
   chatOpen: store.get("cb-chat-open", null),
@@ -256,9 +257,19 @@ function renderList() {
     return;
   }
   if (d.tags.length) {
+    // Groups wrap onto lines; the biggest come first, the rest behind "+N more".
+    // The chosen group always shows, even when the list is folded.
+    const FOLDED = 7;
+    let shown = S.tagsOpen ? d.tags : d.tags.slice(0, FOLDED);
+    if (S.tag && !shown.some(([t]) => t === S.tag)) shown = [...shown, ...d.tags.filter(([t]) => t === S.tag)];
+    const hidden = d.tags.length - shown.length;
     tb.innerHTML = `<button class="chip ${S.tag ? "" : "on"}" data-tag="">All</button>` +
-      d.tags.map(([t, n]) => `<button class="chip ${S.tag === t ? "on" : ""}" data-tag="${esc(t)}">${esc(t)} <span class="n">${n}</span></button>`).join("");
-    $$(".chip", tb).forEach((b) => (b.onclick = () => { S.tag = b.dataset.tag || null; store.set("cb-tag", S.tag); renderList(); if (S.route.name === "home") renderHome(); }));
+      shown.map(([t, n]) => `<button class="chip ${S.tag === t ? "on" : ""}" data-tag="${esc(t)}">${esc(t)} <span class="n">${n}</span></button>`).join("") +
+      (hidden > 0 ? `<button class="chip more" id="tagsMore" aria-expanded="false">+${hidden} more</button>`
+        : d.tags.length > FOLDED ? `<button class="chip more" id="tagsMore" aria-expanded="true">Fewer</button>` : "");
+    $$(".chip[data-tag]", tb).forEach((b) => (b.onclick = () => pickTag(b.dataset.tag || null)));
+    const more = $("#tagsMore");
+    if (more) more.onclick = () => { S.tagsOpen = !S.tagsOpen; store.set("cb-tags-open", S.tagsOpen); renderList(); };
   } else tb.innerHTML = "";
   const list = filtered();
   const cooking = new Set((d.cooking || []).map((s) => s.recipe_id));
@@ -273,6 +284,11 @@ function renderList() {
     : `<div class="none">${d.recipes.length ? `Nothing matches “${esc(S.q || S.tag)}”.<br><button class="btn small" id="clearQ" style="margin-top:10px">Show all recipes</button>` : "No recipes yet."}</div>`;
   const cq = $("#clearQ");
   if (cq) cq.onclick = () => { S.q = ""; S.tag = null; store.set("cb-tag", null); $("#q").value = ""; renderList(); if (S.route.name === "home") renderHome(); };
+}
+
+function pickTag(t) {
+  S.tag = t || null; store.set("cb-tag", S.tag); renderList();
+  if (S.route.name === "home") { renderHome(); $("#main").scrollTo?.({ top: 0 }); }
 }
 
 /* ================================================================= home */
@@ -315,9 +331,20 @@ function renderHome() {
         <a class="btn herb" href="#/cook/${encodeURIComponent(s.id)}">${ic("play", "s")} Continue</a></div>`;
     }).join("")}
     ${!filt ? `<div class="section-h"><h2>Recently changed</h2></div><div class="cards">${recent.map(card).join("")}</div>` : ""}
-    <div class="section-h"><h2>${filt ? "Matching recipes" : "All recipes"}</h2><span class="hint">${list.length}${S.tag ? ` · tagged “${esc(S.tag)}”` : ""}</span></div>
+    ${!filt && d.tags.length > 1 ? `<div class="section-h"><h2>Browse by group</h2><span class="hint">${d.tags.length} groups</span></div>
+      <div class="groups">${d.tags.map(([t, n], i) => {
+        const some = d.recipes.filter((r) => r.tags.includes(t)).slice(0, 3);
+        return `<button class="group" data-tag="${esc(t)}" style="--i:${Math.min(i, 16)}">
+          <span class="g-tiles">${some.map((r) => tile(r.name, false, r.cover)).join("")}</span>
+          <span class="g-name">${esc(t)}</span><span class="g-n">${n} recipe${n === 1 ? "" : "s"}</span></button>`;
+      }).join("")}</div>` : ""}
+    <div class="section-h"><h2>${filt ? "Matching recipes" : "All recipes"}</h2><span class="hint">${list.length}${S.tag ? ` · in “${esc(S.tag)}”` : ""}</span>
+      ${S.tag ? `<button class="chip on" id="clearTag" title="Show every group">${esc(S.tag)} ${ic("x", "s")}</button>` : ""}</div>
     <div class="cards">${list.map((r, i) => card(r, Math.min(i, 12))).join("") || `<p class="hint" style="color:var(--muted)">Nothing matches. Try another word.</p>`}</div>
   </div>`;
+  $$("#main .group").forEach((b) => (b.onclick = () => pickTag(b.dataset.tag)));
+  const ct = $("#clearTag");
+  if (ct) ct.onclick = () => pickTag(null);
 }
 
 /* =============================================================== recipe */
@@ -477,11 +504,17 @@ function stepHTML(step) {
 
 const UNIT_SYSTEMS = [["as-written", "As written"], ["metric", "Metric"], ["us", "US"]];
 
+// A heading row where a section starts ("Dough", "Filling"); a quiet gap where sections end.
+function secHead(cur, prev, i, cls) {
+  if ((cur || null) === (prev || null)) return "";
+  return cur ? `<li class="${cls}" role="presentation">${esc(cur)}</li>` : i ? `<li class="${cls} gap" role="presentation"></li>` : "";
+}
 function ingHTML(rows, got, showPct, choose = false) {
   return rows.map((g, i) => {
+    const head = secHead(g.section, i ? rows[i - 1].section : null, i, "ing-sec");
     const amount = `${g.approx ? '<span class="approx">≈</span>' : ""}${esc(g.text_amount)}<small>${esc(g.text_unit)}</small>`;
     const can = choose && g.options && (g.options.weight || g.options.volume);
-    return `
+    return `${head}
     <li class="ing ${got.has(i) ? "got" : ""}" data-i="${i}" title="${g.original ? esc(`As written: ${g.original}`) : ""}">
       <span class="box"></span>
       ${can ? `<button class="amt pick ${g.measure_set ? "set" : ""}" data-m="${i}" title="Weigh it or measure it by volume">${amount}</button>` : `<span class="amt">${amount}</span>`}
@@ -579,11 +612,11 @@ function renderRecipe() {
     <div class="r-grid">
       <section>
         <h2 class="r-col-h">Ingredients <span class="hint">${got.size ? `${got.size} of ${v.ingredients.length} ready · <a href="#" id="clearGot">clear</a>` : "tap to tick off"}</span></h2>
-        <ul class="ings" id="ings">${printed ? bk.styled.ingredients.map((g, i) => `<li class="ing ${got.has(i) ? "got" : ""}" data-i="${i}"><span class="box"></span><span class="amt">${esc(g.amount)}</span><span class="nm">${esc(g.name)}</span><span class="pct"></span></li>`).join("") : ingHTML(v.ingredients, got, showPct, true)}</ul>
+        <ul class="ings" id="ings">${printed ? bk.styled.ingredients.map((g, i, all) => `${secHead(g.section, i ? all[i - 1].section : null, i, "ing-sec")}<li class="ing ${got.has(i) ? "got" : ""}" data-i="${i}"><span class="box"></span><span class="amt">${esc(g.amount)}</span><span class="nm">${esc(g.name)}</span><span class="pct"></span></li>`).join("") : ingHTML(v.ingredients, got, showPct, true)}</ul>
       </section>
       <section>
         <h2 class="r-col-h">Method</h2>
-        ${r.steps.length ? `<ol class="steps">${(printed ? bk.styled.steps.map((t) => ({ text: t, timers: [] })) : v.steps).map((s, i) => `<li class="step" style="--i:${i}"><span class="num">${i + 1}</span><div class="txt">${stepHTML(s)}${stepPhotosHTML(r, i)}</div><button class="step-cam" data-step="${i}" title="Add a photo of step ${i + 1}" aria-label="Add a photo of step ${i + 1}">${ic("camera", "s")}</button></li>`).join("")}</ol>`
+        ${r.steps.length ? `<ol class="steps">${(printed ? bk.styled.steps.map((t, i) => { const h = (bk.styled.step_titles || [])[i]; return { text: t, timers: [], heading: h && (i === 0 || bk.styled.step_titles[i - 1] !== h) ? h : null }; }) : v.steps).map((s, i) => `${s.heading ? `<li class="step-sec" role="presentation">${esc(s.heading)}</li>` : ""}<li class="step" style="--i:${i}"><span class="num">${i + 1}</span><div class="txt">${stepHTML(s)}${stepPhotosHTML(r, i)}</div><button class="step-cam" data-step="${i}" title="Add a photo of step ${i + 1}" aria-label="Add a photo of step ${i + 1}">${ic("camera", "s")}</button></li>`).join("")}</ol>`
           : `<p style="color:var(--muted)">No steps yet. <a href="${hereEditHash(r.id)}">Add them</a> or ask Claude to write them.</p>`}
         ${scaled && v.caveats.length ? `<div class="note-card scale"><h4>${ic("scale", "s")} Scaling ×${num(f)} — worth knowing</h4><ul>${v.caveats.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}
         ${v.altitude ? altitudeCard(v.altitude) : ""}
@@ -737,13 +770,34 @@ async function undoToken(token, then) {
 /* =============================================================== editor */
 const UNITS = ["g", "kg", "ml", "l", "cup", "tbsp", "tsp", "oz", "lb", "count", "clove", "slice", "leaf", "pinch", "to taste", "can"];
 
+// Section headings live in the editor as rows of their own: {h: "Filling"} among the
+// ingredients and among the steps. They are sent the same way ({section: "Filling"});
+// the server turns them into each ingredient's section and the recipe's step_sections.
+function stepTitles(r) {
+  const n = (r.steps || []).length, out = Array(n).fill(null);
+  const secs = [...(r.step_sections || [])].filter((x) => x.start < n).sort((a, b) => a.start - b.start);
+  secs.forEach((x, k) => { const end = k + 1 < secs.length ? secs[k + 1].start : n; for (let i = x.start; i < end; i++) out[i] = x.title || null; });
+  return out;
+}
+function withHeads(rows, titleOf) {
+  const out = [];
+  let prev = null;
+  rows.forEach((row, i) => {
+    const t = titleOf(row, i) || null;
+    if (t !== prev) { out.push({ h: t || "" }); prev = t; }
+    out.push(row);
+  });
+  return out;
+}
 function blankRecipe() { return { name: "", servings: 4, yield_unit: "serving", tags: [], ingredients: [{ amount: "", unit: "g", name: "" }], steps: [{ t: "", o: null }], notes: "", source: "", photos: [] }; }
 function editable(r) {
   return {
     name: r.name || "", servings: r.servings ?? 1, yield_unit: r.yield_unit || "serving", tags: [...(r.tags || [])],
-    ingredients: (r.ingredients || []).map((i) => ({ amount: i.amount === 0 && /taste/.test(i.unit || "") ? "" : num(i.amount), unit: i.unit || "", name: i.name, ...(i.measure ? { measure: i.measure } : {}) })),
+    ingredients: withHeads(r.ingredients || [], (i) => i.section).map((i) => (i.h !== undefined ? i
+      : { amount: i.amount === 0 && /taste/.test(i.unit || "") ? "" : num(i.amount), unit: i.unit || "", name: i.name, ...(i.measure ? { measure: i.measure } : {}) })),
     // each step remembers its saved position (o), so photos stay with their step when steps move
-    steps: (r.steps || []).map((x, i) => (typeof x === "string" ? { t: x, o: r.id ? i : null } : { t: x.t, o: x.o ?? null })),
+    steps: (() => { const titles = stepTitles(r); return withHeads((r.steps || []).map((x, i) => [x, i]), (p) => titles[p[1]])
+      .map((p) => (p.h !== undefined ? p : typeof p[0] === "string" ? { t: p[0], o: r.id ? p[1] : null } : { t: p[0].t, o: p[0].o ?? null })); })(),
     photos: (r.photos || []).map((p) => ({ ...p })),
     notes: r.notes || "", source: r.source || "",
     headnote: r.headnote || "", editor_notes: r.editor_notes || "", status: r.status || "draft",
@@ -804,10 +858,12 @@ function renderEditor() {
     <div class="edit-grid">
       <section class="edit-sec"><h3>Ingredients <span class="hint">Amount, unit, name · paste a whole list into a name box</span></h3>
         <div class="erows" id="eIngs"></div>
-        <button class="btn small addrow" id="addIng">${ic("plus", "s")} Add ingredient</button></section>
+        <div class="addrows"><button class="btn small addrow" id="addIng">${ic("plus", "s")} Add ingredient</button>
+          <button class="btn small ghost addrow" id="addIngSec" title="For recipes in parts: “Dough” and “Filling”, “Sauce” and “Meat”">${ic("plus", "s")} Add section</button></div></section>
       <section class="edit-sec"><h3>Method <span class="hint">One step per box · write times as numbers (“rest 30 min”) to get timers</span></h3>
         <div class="erows" id="eSteps"></div>
-        <button class="btn small addrow" id="addStep">${ic("plus", "s")} Add step</button></section>
+        <div class="addrows"><button class="btn small addrow" id="addStep">${ic("plus", "s")} Add step</button>
+          <button class="btn small ghost addrow" id="addStepSec" title="For methods in parts: make the dough, make the filling, assemble">${ic("plus", "s")} Add section</button></div></section>
       <section class="edit-sec"><h3>Notes</h3><textarea class="in" id="eNotes" rows="3" style="width:100%" placeholder="Tips, what worked, what to try next time">${esc(d.notes)}</textarea></section>
       <section class="edit-sec"><h3>Source</h3><input class="in" id="eSource" style="width:100%" placeholder="A link, a book, Grandma…" value="${esc(d.source)}"></section>
       ${e.book ? `<section class="edit-sec"><h3>Editor's notes <span class="hint">Private: tester feedback, questions for the publisher · never printed</span></h3><textarea class="in" id="eEdNotes" rows="3" style="width:100%">${esc(d.editor_notes)}</textarea></section>` : ""}
@@ -835,6 +891,9 @@ function renderEditor() {
   $$("#eTags .chip button").forEach((b) => (b.onclick = () => { d.tags.splice(Number(b.dataset.i), 1); changed(); renderEditor(); }));
   $("#addIng").onclick = () => { d.ingredients.push({ amount: "", unit: "g", name: "" }); changed(); renderIngRows(); focusRow("#eIngs", d.ingredients.length - 1, ".amount"); };
   $("#addStep").onclick = () => { d.steps.push({ t: "", o: null }); changed(); renderStepRows(); focusRow("#eSteps", d.steps.length - 1, "textarea"); };
+  // a new section comes with an empty row under it, ready to type into
+  $("#addIngSec").onclick = () => { d.ingredients.push({ h: "" }, { amount: "", unit: "g", name: "" }); changed(); renderIngRows(); focusRow("#eIngs", d.ingredients.length - 2, ".sec-in"); };
+  $("#addStepSec").onclick = () => { d.steps.push({ h: "" }, { t: "", o: null }); changed(); renderStepRows(); focusRow("#eSteps", d.steps.length - 2, ".sec-in"); };
   if ($("#doneBtn")) $("#doneBtn").onclick = async () => { await saveEdit.flush(); if (S.edit.status !== "error") nav(hereHash(e.id)); };
   if ($("#saveNew")) $("#saveNew").onclick = saveNew;
   if ($("#eDelete")) $("#eDelete").onclick = async () => { saveEdit.cancel(); const id = e.id; const name = d.name; S.edit = null; await deleteRecipe({ id, name }); };
@@ -877,10 +936,26 @@ function parseIngLine(line) {
   return { amount: amt ? num(parseAmount(amt) ?? amt) : "", unit: unit || "count", name };
 }
 
+function secRowHTML(row, i, what) {
+  return `
+    <div class="erow sec-row" data-i="${i}" draggable="false">
+      <span class="grip" title="Drag to reorder">${ic("grip", "s")}</span>
+      <input class="in sec-in" value="${esc(row.h)}" placeholder="Section, e.g. ${what}" aria-label="Section name">
+      <button class="iconbtn x" title="Remove the heading (its rows stay)">${ic("x", "s")}</button>
+    </div>`;
+}
+function bindSecRow(row, arr, i, rerender, sel) {
+  const inp = $(".sec-in", row);
+  inp.oninput = (e) => { arr[i].h = e.target.value; changed(); };
+  inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); focusRow(sel, i + 1, sel === "#eIngs" ? ".amount" : "textarea"); } };
+  $(".x", row).onclick = () => { arr.splice(i, 1); changed(); rerender(); };
+  dragRow(row, $(sel), arr, rerender);
+}
+
 function renderIngRows() {
   const d = S.edit.data;
   const box = $("#eIngs");
-  box.innerHTML = d.ingredients.map((g, i) => `
+  box.innerHTML = d.ingredients.map((g, i) => g.h !== undefined ? secRowHTML(g, i, "Dough, Filling, Sauce") : `
     <div class="erow" data-i="${i}" draggable="false">
       <span class="grip" title="Drag to reorder">${ic("grip", "s")}</span>
       <input class="in amount" value="${esc(g.amount)}" placeholder="0" inputmode="decimal" aria-label="Amount">
@@ -891,6 +966,7 @@ function renderIngRows() {
   $$(".erow", box).forEach((row) => {
     const i = Number(row.dataset.i);
     const g = d.ingredients[i];
+    if (g.h !== undefined) return bindSecRow(row, d.ingredients, i, renderIngRows, "#eIngs");
     $(".amount", row).oninput = (e) => { g.amount = e.target.value; changed(); };
     $(".unit", row).oninput = (e) => { g.unit = e.target.value; changed(); };
     const nm = $(".name", row);
@@ -906,7 +982,7 @@ function renderIngRows() {
       changed(); renderIngRows();
       toast(`Added ${rows.length} ingredients — check the amounts`);
     };
-    $(".x", row).onclick = () => { d.ingredients.splice(i, 1); if (!d.ingredients.length) d.ingredients.push({ amount: "", unit: "g", name: "" }); changed(); renderIngRows(); };
+    $(".x", row).onclick = () => { d.ingredients.splice(i, 1); if (!d.ingredients.some((x) => x.h === undefined)) d.ingredients.push({ amount: "", unit: "g", name: "" }); changed(); renderIngRows(); };
     dragRow(row, box, d.ingredients, renderIngRows);
   });
 }
@@ -914,16 +990,18 @@ function renderIngRows() {
 function renderStepRows() {
   const d = S.edit.data;
   const box = $("#eSteps");
-  box.innerHTML = d.steps.map((s, i) => `
+  let n = 0;
+  box.innerHTML = d.steps.map((s, i) => s.h !== undefined ? secRowHTML(s, i, "Make the dough") : (n++, `
     <div class="erow step-row" data-i="${i}">
       <span class="grip" title="Drag to reorder">${ic("grip", "s")}</span>
-      <span class="n">${i + 1}</span>
-      <textarea class="in" rows="1" placeholder="What to do…" aria-label="Step ${i + 1}">${esc(s.t)}</textarea>
+      <span class="n">${n}</span>
+      <textarea class="in" rows="1" placeholder="What to do…" aria-label="Step ${n}">${esc(s.t)}</textarea>
       ${stepPhotoThumbs(d, s)}
       <button class="iconbtn x" title="Remove">${ic("x", "s")}</button>
-    </div>`).join("");
+    </div>`)).join("");
   $$(".erow", box).forEach((row) => {
     const i = Number(row.dataset.i);
+    if (d.steps[i].h !== undefined) return bindSecRow(row, d.steps, i, renderStepRows, "#eSteps");
     const t = $("textarea", row);
     autosize(t);
     t.oninput = (e) => { d.steps[i].t = e.target.value; changed(); };
@@ -938,7 +1016,7 @@ function renderStepRows() {
     };
     $(".x", row).onclick = () => {
       const had = d.photos.some((p) => p.step !== null && p.step === d.steps[i].o);
-      d.steps.splice(i, 1); if (!d.steps.length) d.steps.push({ t: "", o: null }); changed(); renderStepRows();
+      d.steps.splice(i, 1); if (!d.steps.some((x) => x.h === undefined)) d.steps.push({ t: "", o: null }); changed(); renderStepRows();
       if (had) toast("That step's photos now go with the dish");
     };
     dragRow(row, box, d.steps, renderStepRows);
@@ -965,15 +1043,16 @@ function dragRow(row, box, arr, rerender) {
 
 function payload() {
   const d = S.edit.data;
-  const steps = d.steps.filter((x) => x.t.trim());
+  const steps = d.steps.filter((x) => x.h === undefined && x.t.trim());
   // photos follow their step to its new place; a deleted step's photos go with the dish
   const photos = d.photos.map((p) => {
     if (p.step === null || p.step === undefined) return { ...p, step: null };
     const at = steps.findIndex((x) => x.o === p.step);
     return { ...p, step: at < 0 ? null : at };
   });
-  return { ...d, steps: steps.map((x) => x.t), photos, _sent: steps,
-    servings: d.servings, ingredients: d.ingredients.map((g) => ({ ...g, amount: g.amount === "" ? "" : (parseAmount(g.amount) ?? g.amount) })) };
+  const sent = d.steps.filter((x) => x.h !== undefined || x.t.trim()).map((x) => (x.h !== undefined ? { section: x.h } : x.t));
+  return { ...d, steps: sent, photos, _sent: steps,
+    servings: d.servings, ingredients: d.ingredients.map((g) => (g.h !== undefined ? { section: g.h } : { ...g, amount: g.amount === "" ? "" : (parseAmount(g.amount) ?? g.amount) })) };
 }
 
 function stepPhotoThumbs(d, s) {
@@ -1103,8 +1182,8 @@ function renderCook() {
           <textarea class="in" id="cNote" rows="3" style="width:min(520px,100%);font-size:16px" placeholder="Needed 5 more minutes; less salt next time…"></textarea>
           <label class="toggle on" id="cToRecipe" style="margin:12px 0" role="switch" aria-checked="true" tabindex="0"><i></i>Add the note to the recipe</label>
         </section>`
-      : `<section class="cook-step" aria-live="polite"><div class="k">Step ${idx + 1}</div><div class="big">${stepHTML(c.steps[idx])}</div>${(c.steps[idx].photos || []).length ? `<div class="cook-photos">${c.steps[idx].photos.map((p) => `<figure><img src="${photoSrc(p)}" alt="${esc(p.caption)}">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ""}</figure>`).join("")}</div>` : ""}</section>`}
-      <aside class="cook-next"><h3>All steps</h3>${c.steps.map((s, i) => `<div class="nstep ${s.done ? "done" : ""} ${i === idx ? "cur" : ""}" data-i="${i}"><span class="n">${i + 1}</span><span>${esc(s.text)}</span></div>`).join("")}</aside>
+      : `<section class="cook-step" aria-live="polite"><div class="k">${c.steps[idx].section ? `<span class="k-sec">${esc(c.steps[idx].section)}</span> · ` : ""}Step ${idx + 1}</div><div class="big">${stepHTML(c.steps[idx])}</div>${(c.steps[idx].photos || []).length ? `<div class="cook-photos">${c.steps[idx].photos.map((p) => `<figure><img src="${photoSrc(p)}" alt="${esc(p.caption)}">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ""}</figure>`).join("")}</div>` : ""}</section>`}
+      <aside class="cook-next"><h3>All steps</h3>${c.steps.map((s, i) => `${s.heading ? `<div class="nstep-sec">${esc(s.heading)}</div>` : ""}<div class="nstep ${s.done ? "done" : ""} ${i === idx ? "cur" : ""}" data-i="${i}"><span class="n">${i + 1}</span><span>${esc(s.text)}</span></div>`).join("")}</aside>
     </div>
     <div class="cook-bottom">
       <button class="btn big" id="cBack" ${idx === 0 ? "disabled" : ""}>${ic("left")} Back</button>

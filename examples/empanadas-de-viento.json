@@ -1,0 +1,42 @@
+{
+  "id": "empanadas-de-viento",
+  "name": "Empanadas de Viento",
+  "servings": 12,
+  "yield_unit": "empanada",
+  "tags": [
+    "ecuadorian",
+    "snack",
+    "fried"
+  ],
+  "source": "Ecuadorian street-food classic: puffed fried cheese empanadas dusted with sugar",
+  "ingredients": [
+    {"name": "all-purpose flour", "amount": 500, "unit": "g", "section": "Dough"},
+    {"name": "baking powder", "amount": 1, "unit": "tsp", "section": "Dough"},
+    {"name": "table salt", "amount": 1, "unit": "tsp", "section": "Dough"},
+    {"name": "granulated sugar", "amount": 1, "unit": "tbsp", "section": "Dough"},
+    {"name": "butter, cold, cubed", "amount": 115, "unit": "g", "section": "Dough"},
+    {"name": "eggs", "amount": 1, "unit": "count", "section": "Dough"},
+    {"name": "water, cold", "amount": 150, "unit": "ml", "section": "Dough"},
+    {"name": "queso fresco or mozzarella, grated", "amount": 250, "unit": "g", "section": "Filling"},
+    {"name": "onion, finely chopped", "amount": 0.5, "unit": "count", "section": "Filling"},
+    {"name": "vegetable oil, for frying", "amount": 1, "unit": "l", "section": "To fry and finish"},
+    {"name": "granulated sugar, for dusting", "amount": 0, "unit": "to taste", "section": "To fry and finish"}
+  ],
+  "steps": [
+    "Whisk the flour, baking powder, salt and sugar in a bowl.",
+    "Rub in the cold butter with your fingertips until it looks like coarse crumbs.",
+    "Add the egg and most of the water; bring it together into a soft, smooth dough, adding the rest of the water only if it's dry.",
+    "Cover and rest the dough 30 min.",
+    "Mix the cheese and onion.",
+    "Divide the dough into 12 balls and roll each into a thin round, about 12 cm across.",
+    "Put a spoonful of filling on one half, fold over and press the edge; twist it into a rope edge (repulgue) so it stays sealed.",
+    "Heat the oil to 180C and fry 2-3 at a time, spooning hot oil over the top, 2 min a side, until puffed and golden.",
+    "Drain on paper and dust with sugar while hot. Eat them right away."
+  ],
+  "step_sections": [
+    {"title": "Dough", "start": 0},
+    {"title": "Filling", "start": 4},
+    {"title": "Shape and fry", "start": 5}
+  ],
+  "notes": "At high altitude the oil runs a little hotter than the dough likes: keep it at 175-180C and don't crowd the pan, or the outside browns before the empanada puffs."
+}

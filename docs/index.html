@@ -73,13 +73,13 @@
 
   /* code */
   pre{background:var(--code-bg);color:var(--code);border:1px solid var(--line);border-radius:14px;
-    padding:18px 20px;overflow:auto;font:13.5px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    padding:18px 20px;overflow:auto;max-width:100%;min-width:0;font:13.5px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
   pre .c{color:var(--muted)}
   pre .k{color:var(--accent-ink);font-weight:600}
 
   /* two-col */
-  .cols{display:grid;gap:22px;grid-template-columns:1fr 1fr;align-items:start}
-  @media (max-width:760px){.cols{grid-template-columns:1fr}}
+  .cols{display:grid;gap:22px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+  @media (max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
 
   /* tools */
   .tools{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
@@ -151,7 +151,8 @@
       <h2>The Cookbook</h2>
       <p class="sub">A warm, paper-like web app on top of the same tools. Open it from your app grid, or on your phone over Wi-Fi with a QR code.</p>
       <div class="grid">
-        <div class="card"><div class="ic">📖</div><h3>Browse &amp; edit</h3><p>Search and tags, a readable recipe page, inline editing that saves as you type. Paste a whole ingredient list and it's split into rows. Every delete can be undone.</p></div>
+        <div class="card"><div class="ic">📖</div><h3>Browse &amp; edit</h3><p>Search, a readable recipe page, inline editing that saves as you type. Paste a whole ingredient list and it's split into rows. Every delete can be undone. Tags group a big collection: browse every group as a tile.</p></div>
+        <div class="card"><div class="ic">🥟</div><h3>Recipes in parts</h3><p>Dough and filling, sauce and meat: give each part its own ingredients and steps under a heading. Scaling, cook mode, printed books and Claude keep them, and baker's % covers just the dough.</p></div>
         <div class="card"><div class="ic">⚖️</div><h3>Scale &amp; convert live</h3><p>½× 2× 3×, by servings or total weight. Metric or US, with each ingredient measured the way cooks do: water in ml or cups, flour weighed. Tap an amount to change it. Baker's % and altitude notes too.</p></div>
         <div class="card"><div class="ic">⏱️</div><h3>Cook mode</h3><p>Big type, one step at a time. Tick off ingredients as you go. Timers come straight from the text: “rest 30 min” becomes a 30:00 timer.</p></div>
         <div class="card"><div class="ic">✨</div><h3>Ask Claude, beside the recipe</h3><p>Claude Code runs with only the recipe tools. It knows which recipe you're on: “make this for 6”, “convert to cups and save it”. Changes show up live, each with Undo.</p></div>
@@ -167,7 +168,7 @@
       </div>
       <div class="grid" style="margin-top:22px">
         <div class="card"><div class="ic">🏠</div><h3>Your recipes stay yours</h3><p>They're kept in <code>~/.local/share/recipe-mcp</code>, outside the project, so they never end up in git. Updates only refresh examples you never changed.</p></div>
-        <div class="card"><div class="ic">🍞</div><h3>Sixteen examples to start</h3><p>Staples written the way cooks write them: water in ml, salt in spoons, flour weighed. No-knead bread and Toll House cookies follow the originals. Plus a demo book, <i>Bread at Altitude</i>.</p></div>
+        <div class="card"><div class="ic">🍞</div><h3>Seventeen examples to start</h3><p>Staples written the way cooks write them: water in ml, salt in spoons, flour weighed. No-knead bread and Toll House cookies follow the originals, and Ecuadorian empanadas de viento show a recipe in parts. Plus a demo book, <i>Bread at Altitude</i>.</p></div>
         <div class="card"><div class="ic">🧹</div><h3>Then make it your own</h3><p><i>Settings → Remove examples</i> clears the examples you never changed, with Undo. Examples you edited count as yours and stay.</p></div>
       </div>
       <pre style="margin-top:22px"><span class="c"># add it to your app grid, then open "Cookbook"</span>

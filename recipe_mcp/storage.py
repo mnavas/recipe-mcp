@@ -8,8 +8,9 @@ A recipe is a plain dict:
       "name": "Sourdough Loaf",
       "servings": 1,            # base yield (number of servings/loaves/...)
       "yield_unit": "loaf",     # optional label for the yield
-      "ingredients": [{"name","amount","unit"}, ...],
+      "ingredients": [{"name","amount","unit", "section"?}, ...],
       "steps": ["Mix...", "Rest...", ...],
+      "step_sections": [{"title": "Dough", "start": 0}, ...],   # optional, see sections.py
       "notes": "", "tags": [], "source": "",
       "created_at": "...", "updated_at": "..."
     }
@@ -23,7 +24,7 @@ import time
 from pathlib import Path
 
 from . import ingredients as ingredients_mod
-from . import units
+from . import sections, units
 
 
 def _now() -> str:
@@ -36,6 +37,7 @@ def slugify(name: str) -> str:
 
 
 def _validate_ingredients(items) -> list[dict]:
+    items = sections.normalize_ingredients(items)
     if not isinstance(items, list) or not items:
         raise ValueError("ingredients must be a non-empty list of {name, amount, unit}")
     out = []
@@ -52,6 +54,9 @@ def _validate_ingredients(items) -> list[dict]:
             line["measure"] = m
         elif m not in (None, "", "auto"):
             raise ValueError(f"ingredient {it['name']!r}: measure must be weight, volume or auto")
+        sec = sections.title(it.get("section"))
+        if sec:                                # "Dough", "Filling"… (see sections.py)
+            line["section"] = sec
         out.append(line)
     return out
 
@@ -65,20 +70,22 @@ class RecipeStore:
         return self.dir / f"{recipe_id}.json"
 
     # -- write ------------------------------------------------------------- #
-    def save(self, name: str, ingredients: list[dict], *, steps: list[str] | None = None,
-             servings: float = 1, yield_unit: str = "serving", notes: str = "",
+    def save(self, name: str, ingredients: list[dict], *, steps: list | None = None,
+             step_sections: list[dict] | None = None, servings: float = 1, yield_unit: str = "serving", notes: str = "",
              tags: list[str] | None = None, source: str = "",
              recipe_id: str | None = None) -> dict:
         """Create a new recipe or overwrite an existing one (by id)."""
         rid = recipe_id or slugify(name)
         existing = self.get(rid) if self._path(rid).exists() else None
+        texts, secs = sections.normalize_steps(steps, step_sections)
         recipe = {
             "id": rid,
             "name": name,
             "servings": float(servings),
             "yield_unit": yield_unit,
             "ingredients": _validate_ingredients(ingredients),
-            "steps": [str(s) for s in (steps or [])],
+            "steps": texts,
+            **({"step_sections": secs} if secs else {}),
             "notes": notes,
             "tags": list(tags or []),
             "source": source,
@@ -91,11 +98,10 @@ class RecipeStore:
     def update(self, recipe_id: str, patch: dict) -> dict:
         """Merge a partial update into a stored recipe."""
         recipe = self.get(recipe_id)
-        if "ingredients" in patch:
-            patch = {**patch, "ingredients": _validate_ingredients(patch["ingredients"])}
-        if "steps" in patch:
-            patch = {**patch, "steps": [str(s) for s in patch["steps"]]}
+        patch = apply_patch_sections(recipe, patch)
         recipe.update(patch)
+        if not recipe.get("step_sections"):
+            recipe.pop("step_sections", None)
         if recipe.get("photos"):
             from . import photos
             recipe["photos"] = photos.clean(recipe["photos"], len(recipe.get("steps") or []))
@@ -104,23 +110,22 @@ class RecipeStore:
         self._write(recipe)
         return recipe
 
-    def set_ingredient_unit(self, recipe_id: str, ingredient: str, new_unit: str) -> dict:
+    def set_ingredient_unit(self, recipe_id: str, ingredient: str, new_unit: str,
+                            section: str | None = None) -> dict:
         """Convert one ingredient's stored amount to a different unit and save.
 
         Works within weight, within volume, or across the two using the
-        ingredient density table.
+        ingredient density table. `section` picks the line when the same
+        ingredient is in two sections (salt in the dough and in the filling).
         """
         recipe = self.get(recipe_id)
-        key = ingredient.strip().lower()
-        for line in recipe["ingredients"]:
-            if line["name"].strip().lower() == key:
-                line["amount"] = round(
-                    _convert_amount(line["name"], line["amount"], line["unit"], new_unit), 4)
-                line["unit"] = new_unit
-                recipe["updated_at"] = _now()
-                self._write(recipe)
-                return recipe
-        raise ValueError(f"{ingredient!r} is not in recipe {recipe_id!r}")
+        line = sections.find_ingredient(recipe["ingredients"], ingredient, section)
+        line["amount"] = round(
+            _convert_amount(line["name"], line["amount"], line["unit"], new_unit), 4)
+        line["unit"] = new_unit
+        recipe["updated_at"] = _now()
+        self._write(recipe)
+        return recipe
 
     def delete(self, recipe_id: str) -> bool:
         p = self._path(recipe_id)
@@ -172,6 +177,25 @@ class RecipeStore:
             if q in hay:
                 hits.append(summary)
         return hits
+
+
+def apply_patch_sections(recipe: dict, patch: dict) -> dict:
+    """Validate ingredients/steps in a patch and work out the step sections.
+
+    Plain steps without step_sections keep the recipe's current step sections
+    (fixing a typo shouldn't lose them); send step_sections (or sections inline)
+    to change them, or step_sections: [] to remove them."""
+    patch = dict(patch)
+    if "ingredients" in patch:
+        patch["ingredients"] = _validate_ingredients(patch["ingredients"])
+    if "steps" in patch:
+        texts, secs = sections.normalize_steps(
+            patch["steps"], patch.get("step_sections", recipe.get("step_sections")))
+        patch["steps"], patch["step_sections"] = texts, secs
+    elif "step_sections" in patch:
+        patch["step_sections"] = sections.clean_step_sections(
+            patch["step_sections"], len(recipe.get("steps") or []))
+    return patch
 
 
 def _convert_amount(ingredient: str, amount: float, from_unit: str, to_unit: str) -> float:

@@ -16,7 +16,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import ingredients, units
+from . import ingredients, sections, units
 
 
 def _convert(args) -> int:
@@ -98,12 +98,19 @@ def _show(args) -> int:
     if r.get("tags"):
         print("tags:", ", ".join(r["tags"]))
     print("\nIngredients:")
-    for i in r["ingredients"]:
-        print(f"  - {i['amount']:g} {i['unit']} {i['name']}")
+    for g in sections.ingredient_groups(r["ingredients"]):
+        if g["title"]:
+            print(f"  {g['title']}:")
+        for it in g["items"]:
+            i = it["line"]
+            print(f"  {'  ' if g['title'] else ''}- {i['amount']:g} {i['unit']} {i['name']}")
     if r.get("steps"):
         print("\nSteps:")
-        for n, s in enumerate(r["steps"], 1):
-            print(f"  {n}. {s}")
+        for g in sections.step_groups(r["steps"], r.get("step_sections")):
+            if g["title"]:
+                print(f"  {g['title']}:")
+            for it in g["items"]:
+                print(f"  {'  ' if g['title'] else ''}{it['index'] + 1}. {it['text']}")
     if r.get("notes"):
         print("\nNotes:", r["notes"])
     return 0
@@ -116,7 +123,7 @@ def _import(args) -> int:
         data = json.loads(open(path, encoding="utf-8").read())
         r = store.save(
             data["name"], data["ingredients"], steps=data.get("steps"),
-            servings=data.get("servings", 1), yield_unit=data.get("yield_unit", "serving"),
+            step_sections=data.get("step_sections"), servings=data.get("servings", 1), yield_unit=data.get("yield_unit", "serving"),
             notes=data.get("notes", ""), tags=data.get("tags"), source=data.get("source", ""),
             recipe_id=data.get("id"))
         print(f"saved recipe '{r['id']}'")
@@ -246,7 +253,8 @@ def _photos(args) -> int:
 
 def _measure(args) -> int:
     from . import server
-    res = server.set_ingredient_measure(args.recipe, args.ingredient, args.measure, args.book)
+    res = server.set_ingredient_measure(args.recipe, args.ingredient, args.measure, args.book,
+                                        section=args.section)
     print(f"{res['ingredient']}: {args.measure} · metric {res['shown']['metric']} · US {res['shown']['us']}")
     return 0
 
@@ -338,6 +346,7 @@ def build_parser() -> argparse.ArgumentParser:
     me.add_argument("ingredient", help="ingredient name as in the recipe")
     me.add_argument("measure", choices=["weight", "volume", "auto"])
     me.add_argument("--book", help="the book's edition of the recipe")
+    me.add_argument("--section", help="which section, when the ingredient is in two (e.g. Dough)")
     me.set_defaults(func=_measure)
 
     ph = sub.add_parser("photos", help="list, add, caption or remove a recipe's photos")

@@ -80,10 +80,9 @@ kbd { font: 600 11px/1 var(--font); padding: 3px 6px; border-radius: 5px; border
 .search input:focus { border-color: var(--saffron); box-shadow: 0 0 0 4px var(--saffron-wash); }
 .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
 .search kbd { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
-.tagbar { display: flex; gap: 6px; padding: 2px 14px 10px; overflow-x: auto; scrollbar-width: none;
-  mask-image: linear-gradient(90deg, #000 88%, transparent); }
-.tagbar::-webkit-scrollbar { display: none; }
+.tagbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 14px 10px; max-height: 40vh; overflow-y: auto; }
 .tagbar .chip { flex: none; }
+.tagbar .chip.more { border-style: dashed; color: var(--saffron-2); background: transparent; font-weight: 600; }
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px;
   border: 1px solid var(--line-2); background: var(--card); font-size: 12.5px; color: var(--ink-2);
   cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s, color .15s; }
@@ -702,3 +701,42 @@ body.lb-open { overflow: hidden; }
 .measure-pop .ml span { font-size: 12px; color: var(--muted); line-height: 1.3; }
 .measure-pop .mv { font: 650 15px var(--display); white-space: nowrap; }
 .measure-pop .mf { margin: 6px 10px 6px; font-size: 12px; color: var(--faint); line-height: 1.4; }
+
+/* ── Sections inside a recipe: "Dough", "Filling", "Sauce" ─────────────── */
+.ing-sec { padding: 14px 16px 5px; font: 600 15px var(--display); color: var(--saffron-ink, #8a4b08);
+  letter-spacing: .01em; border-top: 1px solid var(--line); }
+.ing-sec:first-child { border-top: 0; padding-top: 8px; }
+.ing-sec.gap { padding: 0; height: 8px; }
+.step-sec { margin: 6px 0 12px; padding-bottom: 6px; font: 600 18px var(--display); color: var(--ink);
+  border-bottom: 2px solid color-mix(in srgb, var(--saffron) 35%, transparent); }
+.step-sec:not(:first-child) { margin-top: 14px; }
+.cook-step .k .k-sec { color: var(--saffron); }
+.nstep-sec { margin: 12px 0 4px; font: 600 12px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.nstep-sec:first-of-type { margin-top: 2px; }
+.addrows { display: flex; gap: 8px; flex-wrap: wrap; }
+.erow.sec-row { grid-template-columns: 22px 1fr 34px; margin-top: 8px; }
+.erow.sec-row:first-child { margin-top: 0; }
+.erow.sec-row .sec-in { font: 600 16px var(--display); color: var(--ink); border-bottom: 1.5px dashed var(--line-2); border-radius: 8px 8px 0 0; }
+.erow.sec-row .sec-in::placeholder { font-weight: 500; color: var(--faint); }
+
+/* ── Browse by group (home) ─────────────────────────────────────────────── */
+.groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 28px; }
+.group { display: grid; grid-template-rows: auto auto auto; gap: 2px; text-align: left; padding: 12px 14px;
+  border-radius: 16px; border: 1px solid var(--line); background: var(--card); cursor: pointer;
+  font: inherit; color: inherit; animation: rise .4s both; animation-delay: calc(var(--i, 0) * 25ms);
+  transition: transform .15s, box-shadow .15s, border-color .15s; }
+.group:hover { transform: translateY(-2px); border-color: var(--saffron); box-shadow: 0 10px 24px -14px rgba(120, 60, 10, .45); }
+.group:focus-visible { outline: 3px solid var(--saffron-wash); border-color: var(--saffron); }
+.group .g-tiles { display: flex; margin-bottom: 8px; }
+.group .g-tiles .tile { width: 30px; height: 30px; font-size: 14px; border-radius: 9px; box-shadow: 0 0 0 2px var(--card); }
+.group .g-tiles .tile + .tile { margin-left: -8px; }
+.group .g-name { font: 600 16px var(--display); text-transform: capitalize; color: var(--ink); }
+.group .g-n { font-size: 12.5px; color: var(--muted); }
+.section-h #clearTag { margin-left: 8px; }
+
+/* Ingredients beside the method only when the recipe area itself has room
+   (not just the window: the Ask Claude panel can take half of it). */
+#main { container-type: inline-size; }
+@container (max-width: 780px) {
+  .r-grid { grid-template-columns: 1fr; gap: 26px; }
+}

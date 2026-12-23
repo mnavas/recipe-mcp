@@ -12,7 +12,7 @@ from mcp.server.mcpserver import MCPServer
 from pathlib import Path
 
 from . import (altitude, assistant, books, conditions, config, display, photos, cooking, ingredients,
-               items, pans, publish, salt, scaling, storage, temperature, units, yeast)
+               items, pans, publish, salt, scaling, sections, storage, temperature, units, yeast)
 
 mcp = MCPServer("recipe-mcp")
 
@@ -334,16 +334,25 @@ def solve_ratio(parts: dict[str, float], total: float | None = None,
 # --------------------------------------------------------------------------- #
 @mcp.tool()
 def save_recipe(name: str, ingredients_list: list[dict[str, Any]],
-                steps: list[str] | None = None, servings: float = 1,
+                steps: list[Any] | None = None, servings: float = 1,
                 yield_unit: str = "serving", notes: str = "",
                 tags: list[str] | None = None, source: str = "",
-                recipe_id: str | None = None) -> dict:
+                recipe_id: str | None = None,
+                step_sections: list[dict[str, Any]] | None = None) -> dict:
     """Save a recipe (or overwrite one with the same id).
 
     Each ingredient: {name, amount, unit}. `servings` is the base yield used
     later for scaling. Returns the stored recipe including its `id`.
+
+    Sections, for recipes made of parts (dough + filling, sauce + meat): give an
+    ingredient a "section" ("Dough"), or put a heading row {"section": "Filling"}
+    in the list and it applies to the lines after it. Steps can be written
+    {"text": "...", "section": "Filling"} or with heading rows the same way; they
+    are stored as plain text plus step_sections [{title, start (0-based)}].
+    Ingredient and step sections are independent.
     """
-    return _RECIPES.save(name, ingredients_list, steps=steps, servings=servings,
+    return _RECIPES.save(name, ingredients_list, steps=steps, step_sections=step_sections,
+                         servings=servings,
                          yield_unit=yield_unit, notes=notes, tags=tags,
                          source=source, recipe_id=recipe_id)
 
@@ -374,22 +383,23 @@ def delete_recipe(recipe_id: str) -> dict:
 
 @mcp.tool()
 def update_recipe(recipe_id: str, patch: dict[str, Any]) -> dict:
-    """Patch fields of a stored recipe (name, ingredients, steps, notes, tags...)."""
+    """Patch fields of a stored recipe (name, ingredients, steps, notes, tags...).
+
+    Sections work as in save_recipe. Plain steps keep the current step_sections;
+    send step_sections (or sections inline in steps) to change them, [] to remove."""
     return _RECIPES.update(recipe_id, patch)
 
 
 @mcp.tool()
 def set_ingredient_measure(recipe_id: str, ingredient: str, measure: str,
-                           book_id: str | None = None) -> dict:
+                           book_id: str | None = None, section: str | None = None) -> dict:
     """Choose how one ingredient is shown: "weight" (weighed: g / oz), "volume" (ml,
     spoons, cups) or "auto" (liquids and spoonfuls by volume, the rest by weight in
     metric, dry goods by the cup in US). The stored amount doesn't change; the Cookbook,
-    cook mode and printed books follow the choice. book_id: the book's edition."""
+    cook mode and printed books follow the choice. book_id: the book's edition.
+    section: which one, when the ingredient is in two sections (salt in Dough and Filling)."""
     r = _BOOKS.get_recipe(book_id, recipe_id) if book_id else _RECIPES.get(recipe_id)
-    key = ingredient.strip().lower()
-    line = next((l for l in r["ingredients"] if l["name"].strip().lower() == key), None)
-    if line is None:
-        raise ValueError(f"{ingredient!r} is not in recipe {recipe_id!r}")
+    line = sections.find_ingredient(r["ingredients"], ingredient, section)
     if measure in ("weight", "volume"):
         line["measure"] = measure
     elif measure in ("auto", "", None):
@@ -406,12 +416,14 @@ def set_ingredient_measure(recipe_id: str, ingredient: str, measure: str,
 
 
 @mcp.tool()
-def set_recipe_ingredient_unit(recipe_id: str, ingredient: str, new_unit: str) -> dict:
+def set_recipe_ingredient_unit(recipe_id: str, ingredient: str, new_unit: str,
+                               section: str | None = None) -> dict:
     """Change the stored unit of one ingredient, converting its amount.
 
     Handles weight↔weight, volume↔volume, and weight↔volume (via density).
+    section: which one, when the ingredient is in two sections.
     """
-    return _RECIPES.set_ingredient_unit(recipe_id, ingredient, new_unit)
+    return _RECIPES.set_ingredient_unit(recipe_id, ingredient, new_unit, section=section)
 
 
 @mcp.tool()
@@ -428,9 +440,11 @@ def scale_stored_recipe(recipe_id: str, servings: float | None = None,
     f, target = cooking._resolve_factor(recipe, servings, target_weight_g, factor)
     scaled = scaling.scale_recipe(recipe["ingredients"], factor=f)
     result = {"recipe_id": recipe_id, "name": recipe["name"], "scale": {"factor": round(f, 6), **target},
-              "ingredients": scaled["ingredients"], "steps": recipe.get("steps", [])}
+              "ingredients": scaled["ingredients"], "steps": recipe.get("steps", []),
+              **({"step_sections": recipe["step_sections"]} if recipe.get("step_sections") else {})}
     if save_as:
         saved = _RECIPES.save(save_as, scaled["ingredients"], steps=recipe.get("steps"),
+                              step_sections=recipe.get("step_sections"),
                               servings=target.get("servings", recipe.get("servings", 1)),
                               yield_unit=recipe.get("yield_unit", "serving"),
                               notes=f"Scaled from {recipe['name']} (×{round(f, 3)})",

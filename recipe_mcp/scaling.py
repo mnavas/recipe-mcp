@@ -76,7 +76,8 @@ def scale_recipe(ingredient_lines: list[dict], *, factor: float | None = None,
         factor = to_yield / from_yield
     scaled = [
         {"name": l["name"], "amount": round(float(l["amount"]) * factor, 4),
-         "unit": l.get("unit", "g"), **({"measure": l["measure"]} if l.get("measure") else {})}
+         "unit": l.get("unit", "g"), **({"measure": l["measure"]} if l.get("measure") else {}),
+         **({"section": l["section"]} if l.get("section") else {})}
         for l in ingredient_lines
     ]
     return {"factor": round(factor, 6), "ingredients": scaled}

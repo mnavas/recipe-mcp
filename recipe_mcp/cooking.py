@@ -12,7 +12,7 @@ import json
 import time
 from pathlib import Path
 
-from . import scaling
+from . import scaling, sections
 from .storage import RecipeStore
 
 
@@ -70,7 +70,10 @@ class CookingStore:
             "base_servings": recipe.get("servings", 1),
             "yield_unit": recipe.get("yield_unit", "serving"),
             "ingredients": self._scaled_ingredients(recipe, f),
-            "steps": [{"text": t, "done": False} for t in recipe.get("steps", [])],
+            "steps": [{"text": t, "done": False, **({"section": sec} if sec else {})}
+                      for t, sec in zip(recipe.get("steps", []),
+                                        sections.step_section_titles(len(recipe.get("steps", [])),
+                                                                     recipe.get("step_sections")))],
             "log": [],
             "started_at": _now(),
             "updated_at": _now(),
@@ -174,12 +177,13 @@ class CookingStore:
     def _view(self, s: dict) -> dict:
         """The LLM-facing status: what's done, what's next, scaled ingredients."""
         cur = self._current_index(s)
-        done = [{"n": i + 1, "text": st["text"]} for i, st in enumerate(s["steps"]) if st["done"]]
-        remaining = [{"n": i + 1, "text": st["text"]}
-                     for i, st in enumerate(s["steps"]) if not st["done"]]
+        def item(i, st):
+            return {"n": i + 1, "text": st["text"], **({"section": st["section"]} if st.get("section") else {})}
+        done = [item(i, st) for i, st in enumerate(s["steps"]) if st["done"]]
+        remaining = [item(i, st) for i, st in enumerate(s["steps"]) if not st["done"]]
         current_step = None
         if cur is not None:
-            current_step = {"n": cur + 1, "text": s["steps"][cur]["text"]}
+            current_step = item(cur, s["steps"][cur])
         return {
             "session_id": s["id"],
             "recipe": s["recipe_name"],

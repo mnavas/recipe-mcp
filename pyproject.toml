@@ -1,6 +1,6 @@
 [project]
 name = "recipe-mcp"
-version = "0.4.1"
+version = "0.5.0"
 description = "Local MCP server and web cookbook for recipe unit conversion, scaling, baker's percentages, ingredient weight/volume density, cookbook writing and export, with Claude and Ollama assistants."
 readme = "README.md"
 requires-python = ">=3.10"

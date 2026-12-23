@@ -20,7 +20,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from . import display, photos as photos_mod, temperature
+from . import display, photos as photos_mod, sections, temperature
 from .books import DEFAULT_STYLE, BookStore
 from .storage import RecipeStore, slugify
 
@@ -81,12 +81,15 @@ def styled_recipe(r: dict, style: dict) -> dict:
             ings.append({"amount": "", "name": f"{line['name']}, to taste"})
         else:
             ings.append({"amount": a, "name": line["name"]})
+        if line.get("section"):
+            ings[-1]["section"] = line["section"]
     return {
         "id": r.get("id"), "name": r.get("name", ""), "headnote": r.get("headnote", ""),
         "makes": f"{display.number_text(float(r.get('servings') or 1))} "
                  f"{_plural(r.get('yield_unit') or 'serving', float(r.get('servings') or 1))}",
         "ingredients": ings,
         "steps": [temps(s, st["temperature"]) for s in r.get("steps", [])],
+        "step_titles": sections.step_section_titles(len(r.get("steps") or []), r.get("step_sections")),
         "notes": temps(r.get("notes", ""), st["temperature"]),
         "source": r.get("source", ""), "tags": r.get("tags", []),
         "photos": photos_mod.clean(r.get("photos"), len(r.get("steps") or [])),
@@ -309,10 +312,17 @@ def _md_recipe(s: dict, level: int = 2) -> str:
     if s["headnote"]:
         out += [f"*{s['headnote'].strip()}*", ""]
     out += [f"**Makes** {s['makes']}", "", f"{h}# Ingredients", ""]
+    prev = None
     for i in s["ingredients"]:
+        if i.get("section") != prev:
+            out += (["", f"**{i['section']}**", ""] if i.get("section") else [""])
+            prev = i.get("section")
         out.append(f"- {i['amount']} {i['name']}".replace("-  ", "- "))
     out += ["", f"{h}# Method", ""]
+    titles = s.get("step_titles") or [None] * len(s["steps"])
     for n, st in enumerate(s["steps"], 1):
+        if titles[n - 1] and (n == 1 or titles[n - 2] != titles[n - 1]):
+            out += ([""] if n > 1 else []) + [f"**{titles[n - 1]}**", ""]
         out.append(f"{n}. {st}")
         for ph in (p for p in s.get("photos", []) if p["step"] == n - 1):
             out += [""] + _md_img(ph, "   ") + [""]
@@ -404,14 +414,23 @@ def print_html(title: str, sections: list[tuple[dict, list[dict]]], *, subtitle:
         for r in rs:
             s = styled_recipe(r, st)
             toc.append(f'<li><a href="#r-{e(s["id"] or "")}">{e(s["name"])}</a></li>')
-            ings = "".join(f'<li><b>{e(i["amount"])}</b> {e(i["name"])}</li>' for i in s["ingredients"])
+            ings, prev = "", None
+            for i in s["ingredients"]:
+                if i.get("section") != prev:
+                    ings += f'<li class="sec">{e(i["section"])}</li>' if i.get("section") else '<li class="sec gap"></li>'
+                    prev = i.get("section")
+                ings += f'<li><b>{e(i["amount"])}</b> {e(i["name"])}</li>'
+            titles = s["step_titles"]
             def fig(ph, cls):
                 cap = f"<figcaption>{e(ph['caption'])}</figcaption>" if ph["caption"] else ""
                 return (f'<figure class="{cls}"><img src="/photos/{photos_mod.file_name(ph)}" '
                         f'alt="{e(ph["caption"])}">{cap}</figure>')
             dish = [p for p in s["photos"] if p["step"] is None]
-            steps = "".join(f"<li>{e(x)}{''.join(fig(p, 'stepfig') for p in s['photos'] if p['step'] == i)}</li>"
-                            for i, x in enumerate(s["steps"]))
+            steps = "".join(
+                (f'<li class="sec" value="{i + 1}">{e(titles[i])}</li>'
+                 if titles[i] and (i == 0 or titles[i - 1] != titles[i]) else "")
+                + f'<li value="{i + 1}">{e(x)}{"".join(fig(p, "stepfig") for p in s["photos"] if p["step"] == i)}</li>'
+                for i, x in enumerate(s["steps"]))
             body.append(f'''<article class="recipe" id="r-{e(s["id"] or "")}">
   {fig(dish[0], "hero") if dish else ""}
   <h2>{e(s["name"])}</h2>
@@ -451,6 +470,10 @@ h1, h2 {{ font-family: Fraunces, Georgia, serif; font-weight: 600; letter-spacin
 .ings li {{ padding: 3px 0; border-bottom: .5pt solid #e7dcc8; break-inside: avoid; }}
 .ings b {{ font-weight: 650; }}
 .steps {{ margin: 0; padding-left: 16px; }} .steps li {{ margin: 0 0 7px; break-inside: avoid; }}
+li.sec {{ list-style: none; margin: 10px 0 4px -16px !important; font: 600 9.5pt Fraunces, serif; color: #8a4b08;
+          letter-spacing: .02em; break-after: avoid; }}
+.ings li.sec {{ margin-left: 0 !important; }} .ings li.sec:first-child {{ margin-top: 0 !important; }}
+li.sec.gap {{ margin: 4px 0 !important; }} li.sec.gap:first-child {{ display: none; }}
 .steps li::marker {{ font: 600 11pt Fraunces, serif; color: #C9700C; }}
 .notes {{ margin-top: 10px; padding: 8px 10px; background: #FBF4E7; border-left: 2.5pt solid #E08A1E; font-size: 9.5pt; white-space: pre-wrap; }}
 figure {{ margin: 0; break-inside: avoid; }}

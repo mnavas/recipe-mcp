@@ -48,7 +48,7 @@ ollama pull llama3.2       # or any model you like
 ```
 
 The first run sets up `.venv` if it's missing. If your collection is empty, it
-also adds the sixteen example recipes and a demo book, *Bread at Altitude*.
+also adds the seventeen example recipes and a demo book, *Bread at Altitude*.
 
 **Your own recipes stay out of git.** They live in `~/.local/share/recipe-mcp`
 (or wherever `RECIPE_MCP_DATA_DIR` points), not in this folder. When you're ready
@@ -58,9 +58,14 @@ count as yours and stay. When a new version of the app improves an example,
 your copy is updated at the next start only if you never changed it. Photos you
 added stay.
 
-- **Browse and edit.** Search, tags, a readable recipe page, inline editing
+- **Browse and edit.** Search, a readable recipe page, inline editing
   with autosave. Paste a whole ingredient list and it's split into rows.
-  Deleting can be undone.
+  Deleting can be undone. Tags group your recipes: the home page shows every
+  group as a tile, and the sidebar folds the long tail behind "+N more".
+- **Recipes in parts.** Dough and filling, sauce and meat: *Add section* in the
+  editor gives each part its own heading, for ingredients and for steps.
+  Scaling, cook mode, printed books and Claude keep them; baker's % covers
+  only the dough.
 - **Scale and convert live.** ½× 2× 3×, by servings or by total weight. Switch
   between *As written*, *Metric* and *US*. Each ingredient is shown the way it's
   usually measured (water in ml or cups, flour weighed), and you can tap an amount
@@ -255,11 +260,12 @@ recipe-mcp-cli recipes
 recipe-mcp-cli show pizza-dough
 ```
 
-The `examples/` folder ships sixteen researched staples: no-knead bread,
+The `examples/` folder ships seventeen researched recipes: no-knead bread,
 sourdough, pizza dough, white rice, fresh pasta, pancakes, tomato sauce
 (marinara), vinaigrette, béchamel, chocolate chip cookies, scrambled eggs,
-boiled eggs, mashed potatoes, roast chicken, basic muffins, and an all-purpose
-stir-fry sauce. They're written the way cooks write them: liquids in ml or
+boiled eggs, mashed potatoes, roast chicken, basic muffins, an all-purpose
+stir-fry sauce, and Ecuadorian empanadas de viento, written in sections
+(dough, filling, shape and fry). They're written the way cooks write them: liquids in ml or
 spoons, salt and leavening in spoons, dry goods weighed, and rice by the cup.
 The no-knead bread and chocolate chip cookies follow their originals (Jim
 Lahey's 2006 NYT recipe and the Toll House recipe), in cups and spoons.
@@ -352,6 +358,7 @@ recipe_mcp/
   scaling.py      scaling, percentages, baker's %, ratios
   assistant.py    Ollama cooking assistant
   storage.py      recipe store (save/get/search/edit/convert units)
+  sections.py     sections inside a recipe (dough / filling…): input forms, grouping
   cooking.py      cook-along sessions (scale + step tracking)
   books.py        cookbooks: chapters, per-book recipe editions, house style
   photos.py       photo files (upright, resized, by content) and photos in a recipe
@@ -363,7 +370,7 @@ recipe_mcp/
     claude.py     runs Claude Code for Ask Claude and Import
 data/densities.json      ingredient bulk densities (g/ml)
 data/item_weights.json   piece weights for countable items (g each)
-examples/         sixteen staple recipes to import
+examples/         seventeen example recipes to import
 docs/             landing page + EXAMPLES.md + CONFIGURATION.md
 tests/
 ```

@@ -25,7 +25,7 @@ import shutil
 import time
 from pathlib import Path
 
-from .storage import RecipeStore, _validate_ingredients, slugify
+from .storage import RecipeStore, apply_patch_sections, slugify
 
 STATUSES = ("draft", "edited", "ready")
 UNIT_STYLES = {
@@ -210,13 +210,12 @@ class BookStore:
         patch = dict(patch)
         patch.pop("id", None)
         patch.pop("origin", None)
-        if "ingredients" in patch:
-            patch["ingredients"] = _validate_ingredients(patch["ingredients"])
-        if "steps" in patch:
-            patch["steps"] = [str(s) for s in patch["steps"]]
+        patch = apply_patch_sections(r, patch)
         if "status" in patch and patch["status"] not in STATUSES:
             raise ValueError(f"status must be one of {', '.join(STATUSES)}")
         r.update(patch)
+        if not r.get("step_sections"):
+            r.pop("step_sections", None)
         if r.get("photos"):
             from . import photos
             r["photos"] = photos.clean(r["photos"], len(r.get("steps") or []))
@@ -231,6 +230,10 @@ class BookStore:
         for k in ("name", "servings", "yield_unit", "ingredients", "steps", "notes", "tags", "source"):
             if k in src:
                 r[k] = src[k]
+        if src.get("step_sections"):
+            r["step_sections"] = src["step_sections"]
+        else:
+            r.pop("step_sections", None)
         r["origin_updated_at"] = src.get("updated_at")
         r["status"] = "draft"
         r["updated_at"] = _now()

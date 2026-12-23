@@ -31,6 +31,7 @@ from starlette.staticfiles import StaticFiles
 
 from .. import config as config_mod
 from .. import photos as photos_mod
+from .. import sections as sections_mod
 from .. import publish
 from ..books import STATUSES, UNIT_STYLES, BookStore
 from ..cooking import CookingStore
@@ -52,7 +53,7 @@ _FP_FIELDS = ("name", "ingredients", "steps", "servings", "notes")
 def _fingerprint(r: dict) -> str:
     return hashlib.sha256(json.dumps({k: r.get(k) for k in _FP_FIELDS}, sort_keys=True,
                                      ensure_ascii=False).encode()).hexdigest()[:20]
-VERSION = "0.4.1"
+VERSION = "0.5.0"
 
 
 # ------------------------------------------------------------------ state
@@ -371,7 +372,9 @@ def clean_recipe(body: dict, existing: dict | None = None) -> dict:
     r["servings"] = serv if serv and serv > 0 else 1
     r["yield_unit"] = str(body.get("yield_unit", r.get("yield_unit", "serving")) or "serving").strip()
     ings = []
-    for i, it in enumerate(body.get("ingredients", r.get("ingredients", [])) or []):
+    # heading rows ({"section": "Filling"}) become each line's section (see sections.py)
+    for i, it in enumerate(sections_mod.normalize_ingredients(
+            list(body.get("ingredients", r.get("ingredients", [])) or []))):
         nm = str(it.get("name", "")).strip()
         if not nm:
             continue
@@ -384,9 +387,23 @@ def clean_recipe(body: dict, existing: dict | None = None) -> dict:
         line = {"name": nm, "amount": amt, "unit": unit or "count"}
         if it.get("measure") in view.MEASURES:
             line["measure"] = it["measure"]
+        if sections_mod.title(it.get("section")):
+            line["section"] = sections_mod.title(it.get("section"))
         ings.append(line)
     r["ingredients"] = ings
-    r["steps"] = [str(s).strip() for s in body.get("steps", r.get("steps", [])) or [] if str(s).strip()]
+    if "steps" in body:
+        # the editor sends headings inline; without any, the recipe has no step sections
+        raw = [x for x in body.get("steps") or []
+               if (isinstance(x, dict) and (sections_mod.title(x.get("section")) or str(x.get("text", x.get("t", ""))).strip()))
+               or (not isinstance(x, dict) and str(x).strip())]
+        texts, secs = sections_mod.normalize_steps(raw, body.get("step_sections", []))
+    else:
+        texts, secs = r.get("steps", []), r.get("step_sections", [])
+    r["steps"] = [t.strip() for t in texts]
+    if secs:
+        r["step_sections"] = sections_mod.clean_step_sections(secs, len(r["steps"]))
+    else:
+        r.pop("step_sections", None)
     r["notes"] = str(body.get("notes", r.get("notes", "")) or "")
     r["source"] = str(body.get("source", r.get("source", "")) or "")
     tags = body.get("tags", r.get("tags", [])) or []
@@ -694,8 +711,10 @@ async def share(request: Request):
 def _cook_payload(k: Kitchen, sid: str, mode: str):
     s = k.cooking._load(sid)
     lines = [view.convert_line(l, mode) for l in s["ingredients"]]
-    steps = [{"text": st["text"], "done": st["done"], "timers": view.timers(st["text"])}
-             for st in s["steps"]]
+    steps = [{"text": st["text"], "done": st["done"], "timers": view.timers(st["text"]),
+              "section": st.get("section"),
+              "heading": st.get("section") if st.get("section") and (i == 0 or s["steps"][i - 1].get("section") != st.get("section")) else None}
+             for i, st in enumerate(s["steps"])]
     try:
         r = k.recipes.get(s["recipe_id"])
         same = [x for x in r.get("steps", [])] == [st["text"] for st in s["steps"]]
@@ -888,6 +907,8 @@ async def book_recipe_put(request: Request):
             patch = clean_recipe(body, existing)
         except ValueError as e:
             return err(str(e))
+        # no headings left in the editor means no step sections (not "keep the old ones")
+        patch.setdefault("step_sections", [])
     for f in ("headnote", "editor_notes"):
         if f in body:
             patch[f] = str(body[f] or "")
@@ -1151,9 +1172,14 @@ IMPORT_SCHEMA = {
         "ingredients": {"type": "array", "items": {
             "type": "object",
             "properties": {"name": {"type": "string"}, "amount": {"type": "number"},
-                           "unit": {"type": "string"}},
+                           "unit": {"type": "string"},
+                           "section": {"type": "string", "description": "the part of the recipe it's for (Dough, Filling, Sauce…); empty if the recipe has no parts"}},
             "required": ["name", "amount", "unit"]}},
-        "steps": {"type": "array", "items": {"type": "string"}},
+        "steps": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"text": {"type": "string"},
+                           "section": {"type": "string", "description": "the part of the method it belongs to; empty if the recipe has no parts"}},
+            "required": ["text"]}},
         "notes": {"type": "string"},
         "tags": {"type": "array", "items": {"type": "string"}},
         "source": {"type": "string"},
@@ -1180,6 +1206,9 @@ Turn it into a structured recipe. DO NOT save it: only return it.
   (g, kg, ml, l, cup, tbsp, tsp, oz, lb, clove, pinch, count for whole items like eggs,
   "to taste" with amount 0). Put preparation notes in the name ("onion, finely diced").
 - steps: one action per step, in order, times written as numbers ("bake 25 min").
+- sections: if the recipe is made of parts with their own ingredients or method
+  ("For the dough", "Filling", "Sauce", "To serve"), put the part's short name in
+  each ingredient's and step's section, as the recipe names it. Otherwise leave it empty.
 - tags: 2-4 short lowercase words (bread, dessert, quick, vegetarian…).
 - source: the link, or the book/person if mentioned.
 If there is no recipe, set ok to false and say why in problem."""
@@ -1211,6 +1240,16 @@ If there is no recipe, set ok to false and say why in problem."""
         data["source"] = url
     data.pop("ok", None)
     data.pop("problem", None)
+    # the page's editor takes the stored form: plain steps + step_sections
+    data["ingredients"] = sections_mod.normalize_ingredients(data.get("ingredients") or [])
+    for line in data["ingredients"]:
+        if isinstance(line, dict) and not line.get("section"):
+            line.pop("section", None)
+    texts, secs = sections_mod.normalize_steps(
+        [x for x in data.get("steps") or [] if str((x.get("text") or "") if isinstance(x, dict) else x).strip()])
+    data["steps"] = texts
+    if secs:
+        data["step_sections"] = secs
     return JSONResponse({"draft": data})
 
 

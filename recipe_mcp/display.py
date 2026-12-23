@@ -11,7 +11,7 @@ import math
 import re
 from fractions import Fraction
 
-from . import altitude, ingredients, items, scaling, units
+from . import altitude, ingredients, items, scaling, sections, units
 
 UNIT_MODES = ("as-written", "metric", "us")
 
@@ -252,6 +252,8 @@ def convert_line(line: dict, mode: str, measure: str | None = None) -> dict:
     auto = auto_measure(line, mode) if mode in ("metric", "us") else kind
     out = {"name": line["name"], "amount": amt, "unit": unit, "approx": False,
            "measure": kind, "measure_set": chosen, "auto": auto}
+    if line.get("section"):
+        out["section"] = line["section"]
     conv = None
     ul = (unit or "").strip().lower()
     # already in the right system; spoonfuls stay spoonfuls in metric kitchens too
@@ -331,13 +333,22 @@ def recipe_view(recipe: dict, *, factor=None, servings=None, weight=None,
         pass
     bakers = None
     if any("flour" in l["name"].lower() for l in lines):
+        # In a recipe made of parts, baker's % belongs to the parts with flour (the dough),
+        # not to the filling or the frying oil.
+        part = list(range(len(lines)))
+        if any(l.get("section") for l in lines):
+            floury = {l.get("section") for l in lines if "flour" in l["name"].lower()}
+            part = [i for i, l in enumerate(lines) if l.get("section") in floury]
         try:
-            bp = scaling.bakers_percentages(lines)
-            bakers = [r["bakers_percent"] for r in bp["ingredients"]]
+            bp = scaling.bakers_percentages([lines[i] for i in part])
+            bakers = [None] * len(lines)
+            for i, r in zip(part, bp["ingredients"]):
+                bakers[i] = r["bakers_percent"]
         except ValueError:
             bakers = None
     for row, pct in zip(shown, bakers or []):
-        row["bakers_percent"] = round(pct, 1)
+        if pct is not None:
+            row["bakers_percent"] = round(pct, 1)
 
     base_serv = float(recipe.get("servings") or 1)
     tags = [t.lower() for t in recipe.get("tags", [])]
@@ -352,7 +363,11 @@ def recipe_view(recipe: dict, *, factor=None, servings=None, weight=None,
             alt["baking"] = altitude.baking_adjustments(altitude_m)
 
     caveats = scaling.scaling_caveats(f)["caveats"] if abs(f - 1) > 1e-6 else []
-    steps = [{"text": s, "timers": timers(s)} for s in recipe.get("steps", [])]
+    texts = recipe.get("steps", [])
+    titles = sections.step_section_titles(len(texts), recipe.get("step_sections"))
+    steps = [{"text": s, "timers": timers(s), "section": titles[i],
+              "heading": titles[i] if titles[i] and (i == 0 or titles[i - 1] != titles[i]) else None}
+             for i, s in enumerate(texts)]
     return {
         "recipe": recipe,
         "factor": round(f, 6),

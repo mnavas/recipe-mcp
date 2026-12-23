@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.5.0 — 2026-12-23 · Recipes in parts, and room for many groups
+
+### New
+- **Sections inside a recipe.** A recipe made of parts (dough and filling, sauce
+  and meat, cake and frosting) can give each part its own ingredients and its own
+  steps under a heading. In the editor, *Add section* puts a heading row in the
+  ingredients or the method; drag it like any row. Ingredient sections and step
+  sections are independent. *(Thanks for the first feedback.)*
+- The recipe page, cook mode ("Dough · Step 1"), printed books, Markdown, the
+  CLI's `show` and Claude all show the headings. Steps keep one numbering, so
+  photos and "step 5" still mean the same step.
+- **Baker's % covers only the sections with flour**: the filling's cheese is no
+  longer "50% of the flour".
+- **Import keeps the parts.** A pasted recipe or link with "For the dough" and
+  "For the filling" comes in with those sections.
+- **MCP and CLI:** `save_recipe` and `update_recipe` take sections (a `section` on
+  an ingredient, heading rows, steps as `{text, section}`, or `step_sections`).
+  When the same ingredient is in two sections, `set_ingredient_measure`,
+  `set_recipe_ingredient_unit` and `recipe-mcp-cli measure --section` say which.
+  Recipes without sections are unchanged.
+- **A new example: Empanadas de Viento** (Ecuador), in three sections. New
+  cookbooks get it; existing ones can import `examples/empanadas-de-viento.json`.
+- **Room for many recipe groups.** The tags in the sidebar now wrap onto lines
+  instead of one sliding row: the biggest groups first, the rest behind
+  "+N more", and the group you picked always shows. The home page has a new
+  *Browse by group* section with a tile for every group.
+
+### Fixed
+- With the Ask Claude panel open, the recipe page squeezed the method into a
+  narrow column. Ingredients and method now stack when the recipe area is narrow.
+- The landing page scrolled sideways on phones (the install code blocks were
+  wider than the screen).
+
 ## 0.4.1 — 2026-12-20 · Example recipes written like recipes
 
 ### Changed
