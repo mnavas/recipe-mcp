@@ -55,7 +55,7 @@ _FP_FIELDS = ("name", "ingredients", "steps", "servings", "notes")
 def _fingerprint(r: dict) -> str:
     return hashlib.sha256(json.dumps({k: r.get(k) for k in _FP_FIELDS}, sort_keys=True,
                                      ensure_ascii=False).encode()).hexdigest()[:20]
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 
 
 # ------------------------------------------------------------------ state

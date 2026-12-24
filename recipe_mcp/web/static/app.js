@@ -509,6 +509,15 @@ function secHead(cur, prev, i, cls) {
   if ((cur || null) === (prev || null)) return "";
   return cur ? `<li class="${cls}" role="presentation">${esc(cur)}</li>` : i ? `<li class="${cls} gap" role="presentation"></li>` : "";
 }
+async function copyText(text) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch { /* fall back */ }
+  const t = document.createElement("textarea");
+  t.value = text; t.setAttribute("readonly", ""); Object.assign(t.style, { position: "fixed", top: "-1000px", opacity: "0" });
+  document.body.append(t); t.select(); t.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand("copy"); } catch { ok = false; }
+  t.remove(); return ok;
+}
+
 function ingHTML(rows, got, showPct, choose = false) {
   return rows.map((g, i) => {
     const head = secHead(g.section, i ? rows[i - 1].section : null, i, "ing-sec");
@@ -613,7 +622,8 @@ function renderRecipe() {
     ${v.scale_error ? `<div class="banner">${esc(v.scale_error)}</div>` : ""}
     <div class="r-grid">
       <section>
-        <h2 class="r-col-h">Ingredients <span class="hint">${got.size ? `${got.size} of ${v.ingredients.length} ready · <a href="#" id="clearGot">clear</a>` : "tap to tick off"}</span></h2>
+        <h2 class="r-col-h">Ingredients <span class="hint">${got.size ? `${got.size} of ${v.ingredients.length} ready · <a href="#" id="clearGot">clear</a>` : "tap to tick off"}</span>
+          <button class="btn small ghost copy-ings" id="copyIngs" title="Copy the list as text, to paste into a message">${ic("copy", "s")} Copy</button></h2>
         <ul class="ings" id="ings">${printed ? bk.styled.ingredients.map((g, i, all) => `${secHead(g.section, i ? all[i - 1].section : null, i, "ing-sec")}<li class="ing ${got.has(i) ? "got" : ""}" data-i="${i}"><span class="box"></span><span class="amt">${esc(g.amount)}</span><span class="nm">${esc(g.name)}</span><span class="pct"></span></li>`).join("") : ingHTML(v.ingredients, got, showPct, true)}</ul>
       </section>
       <section>
@@ -669,6 +679,25 @@ function renderRecipe() {
     if (h) h.innerHTML = got.size ? `${got.size} of ${v.ingredients.length} ready · <a href="#" id="clearGot">clear</a>` : "tap to tick off";
     bindClearGot();
   }));
+  $("#copyIngs").onclick = async () => {
+    // the list as shown now (scaled, in the chosen units), ready to paste into a message
+    const rows = printed ? bk.styled.ingredients.map((g) => ({ section: g.section, line: `${g.amount} ${g.name}`.trim() }))
+      : v.ingredients.map((g) => {
+        const amt = `${g.approx ? "≈ " : ""}${g.text_amount || ""}${g.text_unit && g.text_amount ? " " + g.text_unit : ""}`.trim();
+        return { section: g.section, line: !g.text_amount && /taste/i.test(g.text_unit || "") ? `${g.name}, to taste` : `${amt} ${g.name}`.trim() };
+      });
+    const out = [`${r.name} · ${makes(v.servings, r.yield_unit)}`];
+    rows.forEach((x, i) => {
+      if (x.section && (i === 0 || rows[i - 1].section !== x.section)) out.push("", `${x.section}:`);
+      else if (!x.section && i && rows[i - 1].section) out.push("");
+      else if (i === 0) out.push("");
+      out.push(`- ${x.line}`);
+    });
+    const ok = await copyText(out.join("\n"));
+    const b = $("#copyIngs");
+    if (ok) { b.innerHTML = `${ic("check", "s")} Copied`; toast("Ingredients copied — paste them into a message"); setTimeout(() => { if (b.isConnected) b.innerHTML = `${ic("copy", "s")} Copy`; }, 2000); }
+    else toast("Couldn't copy here — select the list and copy it by hand");
+  };
   const bindClearGot = () => { const c = $("#clearGot"); if (c) c.onclick = (e) => { e.preventDefault(); store.set(gotKey(), []); renderRecipe(); }; };
   bindClearGot();
   bindTimerChips($("#main"), r.name);

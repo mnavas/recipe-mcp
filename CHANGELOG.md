@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1 — 2026-12-24 · Copy the ingredients
+
+### New
+- **Copy** next to *Ingredients* on a recipe page puts the list on the clipboard
+  as plain text, ready to paste into a message to someone, or to yourself for
+  the shop. It copies what you see: scaled, in the units you picked, with the
+  section headings. It also works on a phone opened over the home network.
+
 ## 0.5.0 — 2026-12-23 · Recipes in parts, times, and room for many groups
 
 ### New

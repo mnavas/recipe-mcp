@@ -767,3 +767,6 @@ body.lb-open { overflow: hidden; }
 .field .tnote { font-style: normal; font-size: 12px; color: var(--muted); min-height: 0; position: absolute; top: 100%; left: 2px; margin-top: 2px; white-space: nowrap; }
 .field .tnote.bad, .in.bad { color: var(--tomato, #B3412F); }
 .in.bad { border-color: var(--tomato, #B3412F); }
+
+/* copy the ingredient list as text */
+.r-col-h .copy-ings { margin-left: auto; align-self: center; font-family: var(--font); }
