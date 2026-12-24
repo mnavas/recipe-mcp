@@ -55,7 +55,7 @@ _FP_FIELDS = ("name", "ingredients", "steps", "servings", "notes")
 def _fingerprint(r: dict) -> str:
     return hashlib.sha256(json.dumps({k: r.get(k) for k in _FP_FIELDS}, sort_keys=True,
                                      ensure_ascii=False).encode()).hexdigest()[:20]
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 
 
 # ------------------------------------------------------------------ state
@@ -1064,12 +1064,16 @@ async def print_view(request: Request):
     k = kitchen()
     q = request.query_params
     try:
+        def flag(name):  # ?cover=0 / ?cover=1; missing: the default
+            return None if q.get(name) in (None, "") else q[name] not in ("0", "false", "no")
         if q.get("book"):
-            page = publish.book_print_html(k.books, q["book"], page=q.get("page", "A5"))
+            page = publish.book_print_html(k.books, q["book"], page=q.get("page", "A5"),
+                                           cover=flag("cover") is not False, contents=flag("contents") is not False)
         else:
             ids = _ids_from_query(k, q) or [r["id"] for r in k.summaries()]
             page = publish.print_html(q.get("title") or "My recipes", [({"title": ""}, [k.recipes.get(i) for i in ids])],
-                                      style={"units": q.get("units") or "as-written"}, page=q.get("page", "A5"))
+                                      style={"units": q.get("units") or "as-written"}, page=q.get("page", "A5"),
+                                      cover=flag("cover"), contents=flag("contents"))
     except ValueError as e:
         return HTMLResponse(f"<p>{e}</p>", status_code=404)
     return HTMLResponse(page)

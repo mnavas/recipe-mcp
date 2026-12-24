@@ -206,11 +206,13 @@ def _export(args) -> int:
             print(f"wrote {res['photos']} photo(s) to {out.parent / 'photos'}")
     else:  # html (print it to PDF from a browser)
         if args.book:
-            text = publish.book_print_html(bs, args.book, page=args.page)
+            text = publish.book_print_html(bs, args.book, page=args.page,
+                                           cover=args.cover is not False, contents=args.contents is not False)
         else:
             recs = [store.get(i) for i in (ids or [r["id"] for r in store.list()])]
             text = publish.print_html(args.title or "My recipes", [({"title": ""}, recs)],
-                                      style={"units": args.units}, page=args.page)
+                                      style={"units": args.units}, page=args.page,
+                                      cover=args.cover, contents=args.contents)
         out = out or Path(f"{args.book or 'recipes'}.html")
         out.write_text(publish.embed_photos(publish.embed_fonts(text), store.dir.parent / "photos"),
                        encoding="utf-8")
@@ -355,6 +357,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="for recipes (books use their house style): as-written, metric, us, metric+us, us+metric")
     ex.add_argument("--page", default="A5", help="html page size: A5, A4, letter, 6x9")
     ex.add_argument("--title", help="title for a recipe export")
+    ex.add_argument("--cover", action=argparse.BooleanOptionalAction, default=None,
+                    help="html: print the title page (default: only for more than one recipe; books always)")
+    ex.add_argument("--contents", action=argparse.BooleanOptionalAction, default=None,
+                    help="html: print the contents page (same default as --cover)")
     ex.add_argument("-o", "--output", help="file or folder to write")
     ex.set_defaults(func=_export)
 

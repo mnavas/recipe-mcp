@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.2 — 2026-12-24 · Print just what you want
+
+### New
+- **Print one recipe.** *Print or save as PDF…* in a recipe's ⋯ menu prints
+  only that recipe: no title page and no contents.
+- **Choose what to print.** The export dialog now has *Choose…*: search and
+  tick the recipes you want. *Title page* and *Contents* are tick boxes; they
+  start on for several recipes and off for one. The page size you pick is
+  remembered. From the command line: `export --format html --no-cover
+  --no-contents` (or `--cover` / `--contents`).
+
+### Fixed
+- **A recipe's title no longer sits alone on a page.** In Firefox, when a
+  recipe didn't fit in what was left of its first page, the whole recipe moved
+  to the next page and left the title and the *Makes* line behind. Now the
+  recipe flows onto the next page under its title, so the same cookbook prints
+  on fewer pages. Each recipe still starts on a new page.
+
 ## 0.5.1 — 2026-12-24 · Copy the ingredients
 
 ### New

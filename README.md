@@ -112,6 +112,10 @@ tools. For an extra safety copy first:
   The first photo of the dish becomes the cover. Step photos appear in cook mode,
   and all photos go into the PDF, the Markdown and shared packages. On a phone,
   take them straight from the camera.
+- **Print just what you want.** *Print or save as PDF…* in a recipe's ⋯ menu
+  prints that one recipe on its own: no title page, no contents. From the
+  export dialog, choose any recipes with a search and tick boxes, and turn the
+  title page and the contents on or off. Each recipe starts on a new page.
 - **Import.** Paste text or a link and Claude turns it into a recipe you check
   before saving. Or drop in a `.cookbook.zip` from someone else: you see what's
   inside, and for each recipe that clashes you choose skip, replace or keep both.
@@ -133,6 +137,8 @@ core as the MCP server and CLI, so all of it works without a browser:
 recipe-mcp-cli books                                      # list books
 recipe-mcp-cli export --book bread-at-altitude --format md -o book.md
 recipe-mcp-cli export --book bread-at-altitude --format html --page a5 -o book.html
+recipe-mcp-cli export --recipes empanadas-de-viento --format html -o empanadas.html  # one recipe, nothing else
+recipe-mcp-cli export --tag bread --format html --no-cover -o bread.html  # contents, no title page
 recipe-mcp-cli export --tag bread -o bread.cookbook.zip   # share recipes
 recipe-mcp-cli import-package friends.cookbook.zip --dry-run
 recipe-mcp-cli measure sourdough-loaf "bread flour" volume      # flour in cups, not grams

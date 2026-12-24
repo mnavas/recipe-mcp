@@ -402,9 +402,15 @@ def recipes_markdown(recipes: RecipeStore, ids: list[str], *, title: str = "My r
 # ------------------------------------------------------------- print HTML
 def print_html(title: str, sections: list[tuple[dict, list[dict]]], *, subtitle: str = "",
                author: str = "", intro: str = "", style: dict | None = None,
-               page: str = "A5") -> str:
-    """A print-ready book. Open it in a browser and choose Save as PDF."""
+               page: str = "A5", cover: bool | None = None, contents: bool | None = None) -> str:
+    """A print-ready book. Open it in a browser and choose Save as PDF.
+
+    cover / contents: print the title page and the contents page. None means
+    "only when there is more than one recipe", so one recipe prints on its own."""
     e = html.escape
+    many = sum(len(rs) for _, rs in sections) > 1
+    cover = many if cover is None else cover
+    contents = many if contents is None else contents
     st = {**DEFAULT_STYLE, **(style or {})}
     toc, body = [], []
     for ci, (ch, rs) in enumerate(sections):
@@ -462,15 +468,16 @@ h1, h2 {{ font-family: Fraunces, Georgia, serif; font-weight: 600; letter-spacin
 .toc li.ch {{ font: 600 12pt Fraunces, serif; margin-top: 10px; }} .toc a {{ color: inherit; text-decoration: none; }}
 .chapter {{ break-before: page; break-after: page; height: 80vh; display: flex; flex-direction: column; justify-content: center; }}
 .chapter h1 {{ font-size: 28pt; margin: 0; }} .lead {{ font: italic 12pt Fraunces, serif; color: #6b5b48; }}
-.recipe {{ break-before: page; }}
+.recipe, .chapter {{ break-before: page; }} main > :first-child {{ break-before: auto !important; }}
 .recipe h2 {{ font-size: 21pt; margin: 0 0 6px; line-height: 1.1; }}
 .head {{ font: italic 11pt/1.55 Fraunces, serif; color: #4a3d33; margin: 0 0 6px; }}
 .makes {{ font-size: 9pt; letter-spacing: .1em; text-transform: uppercase; color: #C9700C; margin: 0 0 12px; }}
-.cols {{ display: grid; grid-template-columns: 38% 1fr; gap: 7mm; }}
-.ings {{ list-style: none; padding: 0; margin: 0; font-size: 9.8pt; }}
+.recipe h2, .head, .makes, .hero {{ break-after: avoid; }}
+.cols {{ display: flow-root; }}
+.ings {{ float: left; width: 38%; list-style: none; padding: 0; margin: 0; font-size: 9.8pt; }}
 .ings li {{ padding: 3px 0; border-bottom: .5pt solid #e7dcc8; break-inside: avoid; }}
 .ings b {{ font-weight: 650; }}
-.steps {{ margin: 0; padding-left: 16px; }} .steps li {{ margin: 0 0 7px; break-inside: avoid; }}
+.steps {{ margin: 0 0 0 calc(38% + 7mm); padding-left: 16px; }} .steps li {{ margin: 0 0 7px; break-inside: avoid; }}
 li.sec {{ list-style: none; margin: 10px 0 4px -16px !important; font: 600 9.5pt Fraunces, serif; color: #8a4b08;
           letter-spacing: .02em; break-after: avoid; }}
 .ings li.sec {{ margin-left: 0 !important; }} .ings li.sec:first-child {{ margin-top: 0 !important; }}
@@ -483,7 +490,8 @@ figcaption {{ font: italic 8.5pt/1.4 Fraunces, serif; color: #6b5b48; margin-top
 .hero {{ margin: 0 0 6mm; }} .hero img {{ max-height: 72mm; }}
 .stepfig {{ margin: 5px 0 2px; max-width: 55%; }} .stepfig img {{ max-height: 42mm; }}
 .more {{ display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 8px; }} .more img {{ height: 36mm; }}
-.src {{ font-size: 8.5pt; color: #8a7a66; font-style: italic; }}
+.src {{ font-size: 8.5pt; color: #8a7a66; font-style: italic; break-before: avoid; }}
+.notes {{ break-before: avoid; }}
 .bar {{ position: sticky; top: 0; background: #2A211B; color: #FAF5EA; padding: 10px 16px; display: flex; gap: 12px; align-items: center;
   font: 14px Inter, sans-serif; }}
 .bar button {{ font: 600 14px Inter; padding: 8px 14px; border-radius: 9px; border: 0; background: #F0A040; color: #2B1605; cursor: pointer; }}
@@ -496,10 +504,10 @@ figcaption {{ font: italic 8.5pt/1.4 Fraunces, serif; color: #6b5b48; margin-top
 <div class="bar"><span>Print preview · choose <b>Save as PDF</b> as the printer to get a PDF</span>
 <button onclick="print()">Print or save as PDF</button></div>
 <main>
-<section class="cover"><h1>{e(title)}</h1>{f'<div class="sub">{e(subtitle)}</div>' if subtitle else ""}
-{f'<div class="by">{e(author)}</div>' if author else ""}</section>
-{f'<section class="intro">{e(intro)}</section>' if intro.strip() else ""}
-<section class="toc"><h1>Contents</h1><ul>{"".join(toc)}</ul></section>
+{f"""<section class="cover"><h1>{e(title)}</h1>{f'<div class="sub">{e(subtitle)}</div>' if subtitle else ""}
+{f'<div class="by">{e(author)}</div>' if author else ""}</section>""" if cover else ""}
+{f'<section class="intro">{e(intro)}</section>' if cover and intro.strip() else ""}
+{f'<section class="toc"><h1>Contents</h1><ul>{"".join(toc)}</ul></section>' if contents else ""}
 {"".join(body)}
 </main></body></html>"""
 
@@ -531,7 +539,9 @@ def embed_photos(page: str, folder: Path) -> str:
     return re.sub(r'src="/photos/([0-9a-f]{16}\.(?:jpg|png|webp))"', one, page)
 
 
-def book_print_html(books: BookStore, book_id: str, page: str = "A5") -> str:
+def book_print_html(books: BookStore, book_id: str, page: str = "A5", *,
+                    cover: bool | None = True, contents: bool | None = True) -> str:
     b = books.get(book_id)
     return print_html(b["title"], books.recipes_in_order(book_id), subtitle=b.get("subtitle", ""),
-                      author=b.get("author", ""), intro=b.get("intro", ""), style=b["style"], page=page)
+                      author=b.get("author", ""), intro=b.get("intro", ""), style=b["style"], page=page,
+                      cover=cover, contents=contents)

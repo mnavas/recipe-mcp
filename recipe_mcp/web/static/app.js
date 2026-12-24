@@ -217,7 +217,7 @@ function renderSide() {
   if ($("#newBtn")) $("#newBtn").onclick = () => nav("#/new");
   if ($("#newBookBtn")) $("#newBookBtn").onclick = openNewBook;
   $("#sideMore").onclick = (e) => popover(e.currentTarget, [
-    { icon: "download", label: "Export or share recipes…", run: () => openExport({}) },
+    { icon: "download", label: "Print, export or share recipes…", run: () => openExport({}) },
     { icon: "import", label: "Import a cookbook file…", run: () => openImport("file") },
     { icon: "plus", label: "New book…", run: openNewBook },
   ]);
@@ -761,6 +761,7 @@ function recipeMenu(anchor) {
     ...(scaled ? [{ icon: "scale", label: `Save a copy for ${makes(v.servings, r.yield_unit)}`, run: () => duplicate(r.id, { factor: v.factor, name: `${r.name} (${makes(v.servings, r.yield_unit)})` }) }] : []),
     { icon: "download", label: "Download as JSON", run: () => downloadJSON(r) },
     { icon: "book", label: "Add to a book…", run: () => openAddToBook([r.id]) },
+    { icon: "download", label: "Print or save as PDF…", run: () => openExport({ ids: [r.id] }) },
     { icon: "import", label: "Share as a cookbook file", run: () => download(`/export/package?ids=${encodeURIComponent(r.id)}&title=${encodeURIComponent(r.name)}`) },
     "-",
     { icon: "trash", label: "Delete recipe", danger: true, run: () => deleteRecipe(r) },
@@ -1880,32 +1881,72 @@ function download(url) {
   a.href = url; a.download = ""; document.body.append(a); a.click(); a.remove();
 }
 
-function openExport({ book }) {
+function openExport({ book, ids }) {
   const filt = filtered();
-  const scopes = book ? [] : [["all", `All ${S.data.recipes.length} recipes`], ...(S.tag || S.q ? [["shown", `The ${filt.length} shown now${S.tag ? ` (tag “${S.tag}”)` : ""}`]] : [])];
-  let scope = scopes.length > 1 ? "shown" : "all";
+  const scopes = book ? [] : [["all", `All ${S.data.recipes.length}`],
+    ...(S.tag || S.q ? [["shown", `The ${filt.length} shown${S.tag ? ` (“${S.tag}”)` : ""}`]] : []), ["pick", "Choose…"]];
+  let scope = ids ? "pick" : scopes.some(([k]) => k === "shown") ? "shown" : "all";
+  const chosen = new Set(ids || []);
+  let touched = false; // the title page / contents switches follow the count until changed by hand
+  const chosenIds = () => scope === "pick" ? S.data.recipes.filter((r) => chosen.has(r.id)).map((r) => r.id)
+    : scope === "shown" ? filt.map((r) => r.id) : null;
+  const count = () => book ? 2 : (chosenIds() || S.data.recipes).length;
   const q = () => {
     if (book) return `book=${encodeURIComponent(book.id)}`;
     const p = new URLSearchParams({ units: $("#exUnits") ? $("#exUnits").value : "as-written" });
-    if (scope === "shown") p.set("ids", filt.map((r) => r.id).join(","));
+    const sel = chosenIds();
+    if (sel) p.set("ids", sel.join(","));
     if ($("#exTitle") && $("#exTitle").value) p.set("title", $("#exTitle").value);
+    else if (sel && sel.length === 1) p.set("title", S.data.recipes.find((r) => r.id === sel[0]).name);
     return p.toString();
   };
-  openDialog(`<div class="dlg-h"><h2>${book ? `Export “${esc(book.title)}”` : "Export or share recipes"}</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
+  // the ones already chosen (opened from a recipe) come first, so they are in sight
+  const order = [...S.data.recipes.filter((r) => chosen.has(r.id)), ...S.data.recipes.filter((r) => !chosen.has(r.id))];
+  const list = (qs = "") => order.filter((r) => !qs || r.search.includes(qs.toLowerCase())).map((r) => `
+    <label class="pickrow">${tile(r.name, false, r.cover)}<div class="grow"><div class="rname">${esc(r.name)}</div><div class="rmeta">${esc(r.tags.join(", "))}</div></div>
+    <input type="checkbox" data-id="${esc(r.id)}" ${chosen.has(r.id) ? "checked" : ""}></label>`).join("") || `<p class="hint">Nothing matches.</p>`;
+  const page = store.get("cb-print-page", "A5");
+  openDialog(`<div class="dlg-h"><h2>${book ? `Export “${esc(book.title)}”` : ids && ids.length === 1 ? "Print or share this recipe" : "Print, export or share recipes"}</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
     <div class="dlg-b">
       ${book ? `<p class="hint">Uses the book's house style. Draft recipes are included too; the counts are on the book page.</p>` : `
-        <span class="seg" id="exScope" style="margin-bottom:10px">${scopes.map(([k, l]) => `<button data-s="${k}" class="${k === scope ? "on" : ""}">${esc(l)}</button>`).join("")}</span>
-        <div class="fields"><label class="field" style="flex:1"><span>Title</span><input class="in" id="exTitle" placeholder="My recipes" value="${S.tag ? esc(S.tag[0].toUpperCase() + S.tag.slice(1)) : ""}"></label>
+        <div class="ex-which"><span class="ex-lbl">Recipes</span><span class="seg" id="exScope">${scopes.map(([k, l]) => `<button data-s="${k}" class="${k === scope ? "on" : ""}">${esc(l)}</button>`).join("")}</span>
+          <span class="ex-n" id="exN"></span></div>
+        <div id="exPick" ${scope === "pick" ? "" : "hidden"}>
+          <div class="ex-pickbar"><input class="in" id="exQ" placeholder="Search your recipes"><button class="btn small ghost" id="exNone">Clear</button></div>
+          <div class="picklist" id="exList">${list()}</div></div>
+        <div class="fields"><label class="field" style="flex:1"><span>Title</span><input class="in" id="exTitle" placeholder="${ids && ids.length === 1 ? "The recipe's name" : "My recipes"}" value="${S.tag && !ids ? esc(S.tag[0].toUpperCase() + S.tag.slice(1)) : ""}"></label>
         <label class="field"><span>Amounts</span><select class="in" id="exUnits">${Object.entries(S.data.unit_styles).map(([k, l]) => `<option value="${k}" ${k === unitsMode() ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div>`}
       <div class="formats">
-        <button class="fmt" id="exPdf"><span class="fi pdf">${ic("book")}</span><div><b>PDF</b><span>Print-ready pages with a cover and contents. Opens a preview; choose “Save as PDF”.</span></div>
-          <select class="in" id="exPage" title="Page size" onclick="event.stopPropagation()"><option value="A5">A5</option><option value="6x9">6×9 in</option><option value="A4">A4</option><option value="letter">Letter</option></select></button>
+        <div class="fmt fmt-pdf"><span class="fi pdf">${ic("book")}</span><div><b>PDF</b><span>Print-ready pages, each recipe starting on a new page. Opens a preview; choose “Save as PDF” or a printer.</span>
+            <div class="ex-incl"><label><input type="checkbox" id="exCover"> Title page</label><label><input type="checkbox" id="exToc"> Contents</label>
+              <select class="in" id="exPage" title="Page size">${[["A5", "A5"], ["6x9", "6×9 in"], ["A4", "A4"], ["letter", "Letter"]].map(([k, l]) => `<option value="${k}" ${k === page ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>
+          <button class="btn primary" id="exPdf">Open</button></div>
         <button class="fmt" id="exMd"><span class="fi md">${ic("note")}</span><div><b>Markdown (.md)</b><span>The manuscript as plain text: edit it in any editor, or send it to an editor or publisher.</span></div></button>
         <button class="fmt" id="exPkg"><span class="fi pkg">${ic("import")}</span><div><b>Cookbook file (.cookbook.zip)</b><span>Share with someone who uses recipe-mcp: they import it and get every recipe${book ? ", and the book" : ""}.</span></div></button>
       </div></div>
     <div class="dlg-f"><button class="btn" data-close>Close</button></div>`, () => {
-    $$("#exScope button").forEach((b) => (b.onclick = () => { scope = b.dataset.s; $$("#exScope button").forEach((x) => x.classList.toggle("on", x === b)); }));
-    $("#exPdf").onclick = () => { window.open(`/print?${q()}&page=${$("#exPage").value}`, "_blank"); };
+    const sync = () => {
+      const n = count();
+      if (!book) $("#exN").textContent = scope === "pick" ? (n ? `${n} chosen` : "none chosen yet") : "";
+      if (!touched) { $("#exCover").checked = n > 1; $("#exToc").checked = n > 1; }
+      ["#exPdf", "#exMd", "#exPkg"].forEach((id) => ($(id).disabled = !n));
+    };
+    const bindChecks = () => $$("#exList input").forEach((c) => (c.onchange = () => { c.checked ? chosen.add(c.dataset.id) : chosen.delete(c.dataset.id); sync(); }));
+    $$("#exScope button").forEach((b) => (b.onclick = () => {
+      scope = b.dataset.s; $$("#exScope button").forEach((x) => x.classList.toggle("on", x === b));
+      $("#exPick").hidden = scope !== "pick"; if (scope === "pick") $("#exQ").focus(); sync();
+    }));
+    if (!book) {
+      bindChecks();
+      $("#exQ").oninput = (e) => { $("#exList").innerHTML = list(e.target.value); bindChecks(); };
+      $("#exNone").onclick = () => { chosen.clear(); $$("#exList input").forEach((c) => (c.checked = false)); sync(); };
+    }
+    ["#exCover", "#exToc"].forEach((id) => ($(id).onchange = () => (touched = true)));
+    $("#exPage").onchange = (e) => store.set("cb-print-page", e.target.value);
+    sync();
+    $("#exPdf").onclick = () => {
+      window.open(`/print?${q()}&page=${$("#exPage").value}&cover=${$("#exCover").checked ? 1 : 0}&contents=${$("#exToc").checked ? 1 : 0}`, "_blank");
+    };
     $("#exMd").onclick = () => { download(`/export/md?${q()}`); toast("Markdown downloaded"); };
     $("#exPkg").onclick = () => { download(`/export/package?${q()}`); toast("Cookbook file downloaded — send it to anyone with recipe-mcp"); };
   });
