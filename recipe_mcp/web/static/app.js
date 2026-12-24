@@ -2006,7 +2006,7 @@ function openSettings() {
   openDialog(`
     <div class="dlg-h"><h2>Settings</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
     <div class="dlg-b">
-      <div class="setrow"><div class="grow"><div class="t">Home altitude</div><div class="s">For boiling points and baking tips. Quito is about 2850 m. 0 turns the tips off.</div></div>
+      <div class="setrow"><div class="grow"><div class="t">Home altitude</div><div class="s">For boiling points and baking tips. 0 turns the tips off.</div></div>
         <input class="in" id="stAlt" inputmode="decimal" style="width:100px;text-align:right" value="${num(s.altitude_m)}"> <span style="color:var(--muted)">m</span></div>
       <div class="setrow"><div class="grow"><div class="t">Claude model</div><div class="s">For the chat and for importing recipes</div></div>
         <select class="in" id="stModel">${Object.entries(d.models).map(([k, l]) => `<option value="${k}" ${k === s.model ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
