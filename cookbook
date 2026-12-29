@@ -3,14 +3,19 @@
 #   ./cookbook           open it (keeps running in the background)
 #   ./cookbook serve     run it in this terminal, printing the links
 #   ./cookbook stop      stop the background copy
-HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+HERE="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")" && pwd)"
 PY="$HERE/.venv/bin/python"
+# macOS: its own Python is too old, so install.command brings one
+if [ "$(uname)" = Darwin ]; then
+    "$PY" -c "import starlette, uvicorn, PIL" 2>/dev/null || bash "$HERE/install.command" || exit 1
+    cd "$HERE" && exec "$PY" -m recipe_mcp.web "${@:-open}"
+fi
 if [ ! -x "$PY" ]; then
     echo "First run: setting up $HERE/.venv …"
     python3 -m venv "$HERE/.venv" && "$PY" -m pip install -q -e "$HERE" || exit 1
 fi
 # after an update (git pull), install whatever the new version needs (Pillow arrived in 0.3.0)
-STAMP="$HERE/.venv/.deps-$(sha1sum "$HERE/pyproject.toml" | cut -c1-12)"
+STAMP="$HERE/.venv/.deps-$(cksum < "$HERE/pyproject.toml" | cut -d' ' -f1)"
 if [ ! -e "$STAMP" ] || ! "$PY" -c "import starlette, uvicorn, PIL" 2>/dev/null; then
     echo "Updating what the Cookbook needs …"
     "$PY" -m pip install -q -e "$HERE" || exit 1

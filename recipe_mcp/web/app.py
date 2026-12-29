@@ -78,7 +78,7 @@ class Kitchen:
                          "units": "as-written", "theme": "auto", "seeded": False}
         if self.settings_path.exists():
             try:
-                self.settings.update(json.loads(self.settings_path.read_text()))
+                self.settings.update(json.loads(self.settings_path.read_text(encoding="utf-8")))
             except (OSError, json.JSONDecodeError):
                 pass
         self.save_settings()
@@ -163,7 +163,7 @@ class Kitchen:
         out = {}
         for f in sorted(EXAMPLES.glob("*.json")):
             try:
-                r = json.loads(f.read_text())
+                r = json.loads(f.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 continue
             out[r.get("id") or slugify(r["name"])] = r
@@ -186,7 +186,7 @@ class Kitchen:
     def upgrade_examples(self) -> int:
         """Replace untouched copies of older example versions with the current ones."""
         try:
-            retired = json.loads(RETIRED.read_text())
+            retired = json.loads(RETIRED.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             return 0
         now = time.strftime("%Y-%m-%dT%H:%M:%S")
@@ -248,7 +248,7 @@ class Kitchen:
         seeded = dict(self.settings.get("demo_books", {}))
         for f in sorted(DEMO_BOOKS.glob("*.json")):
             try:
-                d = json.loads(f.read_text())
+                d = json.loads(f.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 continue
             if any(b["title"] == d["title"] for b in self.books.list()):
@@ -293,7 +293,7 @@ class Kitchen:
         n = 0
         for f in sorted(EXAMPLES.glob("*.json")):
             try:
-                r = json.loads(f.read_text())
+                r = json.loads(f.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 continue
             rid = r.get("id") or slugify(r["name"])

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -80,10 +81,12 @@ def open_(port: int, local: bool) -> int:
         args = [sys.executable, "-m", "recipe_mcp.web", "serve", "--port", str(port)]
         if local:
             args.append("--local")
+        # Windows: no console window, and closing the terminal doesn't stop the Cookbook
+        quiet = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
         with open(log, "ab") as fh:
             subprocess.Popen(args, cwd=str(Path(__file__).resolve().parents[2]),
                              stdout=fh, stderr=fh, stdin=subprocess.DEVNULL,
-                             start_new_session=True)
+                             start_new_session=True, **quiet)
         for _ in range(100):
             if _answers(port):
                 break
@@ -92,8 +95,9 @@ def open_(port: int, local: bool) -> int:
             print(f"The Cookbook didn't start. See {log}", file=sys.stderr)
             return 1
     print(f"Cookbook: {url}")
-    if subprocess.call(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
-        webbrowser.open(url)
+    if not (shutil.which("xdg-open") and subprocess.call(
+            ["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0):
+        webbrowser.open(url)          # Windows and macOS
     return 0
 
 
@@ -107,7 +111,7 @@ def stop() -> int:
     try:
         os.kill(pid, signal.SIGTERM)
         print("Stopped the Cookbook.")
-    except ProcessLookupError:
+    except OSError:                    # Windows has no ProcessLookupError for this
         print("The Cookbook wasn't running.")
     try:
         p.unlink()

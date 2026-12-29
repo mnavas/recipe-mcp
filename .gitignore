@@ -43,3 +43,6 @@ TODO.local.md
 /claude/
 cookbook.json
 cookbook.pid
+
+# what the Windows/Mac installer downloads
+.tools/
