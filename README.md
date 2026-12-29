@@ -40,9 +40,39 @@ ollama pull llama3.2       # or any model you like
 
 ## The Cookbook (web app)
 
+**Windows 10 or 11**
+
+1. [Download the ZIP](https://github.com/mnavas/recipe-mcp/archive/refs/heads/main.zip), right-click it, choose **Extract All**, and put the folder where it can stay.
+2. Double-click **install.bat**. If Windows says it protected your PC, click **More info**, then **Run anyway**.
+3. Open **Cookbook** from the Start menu.
+
+**Mac**
+
+In Terminal:
+
 ```bash
-./install-desktop.sh      # adds "Cookbook" to your app grid (and a `cookbook` command)
-./cookbook                # or run it directly: opens http://localhost:8765
+curl -fsSL https://github.com/mnavas/recipe-mcp/archive/main.tar.gz | tar xz && bash recipe-mcp-main/install.command
+```
+
+Then press ⌘ Space, type **Cookbook** and press Return.
+
+**Linux**
+
+```bash
+git clone https://github.com/mnavas/recipe-mcp.git
+cd recipe-mcp
+./install-desktop.sh
+```
+
+On Windows and Mac the installer brings its own Python and keeps everything inside
+this folder (`.tools` and `.venv`). To update, do the same steps again. To take the icon away,
+run `install.bat --remove` or `bash install.command --remove`; then delete the folder.
+The Cookbook keeps running in the background; open **Stop Cookbook** to stop it.
+
+On Mac and Linux you can also use the command:
+
+```bash
+./cookbook                # opens http://localhost:8765
 ./cookbook serve          # run in this terminal; prints a link for your phone too
 ./cookbook stop
 ```
