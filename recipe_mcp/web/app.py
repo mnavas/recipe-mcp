@@ -999,6 +999,10 @@ async def book_recipe_put(request: Request):
             return err(str(e))
         # no headings left in the editor means no step sections (not "keep the old ones")
         patch.setdefault("step_sections", [])
+        # what the editor cleared must go: the store merges, so a missing key would keep the old value
+        for f in ("icon", *times_mod.FIELDS):
+            if f in body:
+                patch.setdefault(f, None)
     for f in ("headnote", "editor_notes"):
         if f in body:
             patch[f] = str(body[f] or "")

@@ -283,6 +283,8 @@
     ["Use a picture…", "Usar una imagen…", "画像を使う…"],
     ["No icon", "Sin icono", "アイコンなし"],
     ["Adding the picture…", "Añadiendo la imagen…", "画像を追加しています…"],
+    ["Choose…", "Elegir…", "選ぶ…"],
+    ["none chosen yet", "ninguna elegida todavía", "まだ選択なし"],
     ["Sound 1", "Sonido 1", "サウンド1"],
     ["Sound 2", "Sonido 2", "サウンド2"],
     ["Try", "Probar", "試聴"],
@@ -575,6 +577,9 @@
     [/^\+(\d+) (min|s)$/, (m) => `+${m[1]} ${m[2]}`, (m) => `+${m[1]}${m[2] === "s" ? "秒" : "分"}`],
     [/^(.+) — check it$/, (m) => `${m[1]} — revisa`, (m) => `${m[1]} — 様子を見て`],
     [/^(.+) — time's up$/, (m) => `${m[1]} — se acabó el tiempo`, (m) => `${m[1]} — 時間です`],
+    [/^The (\d+) shown(.*)$/, (m) => `Las ${m[1]} que se ven${m[2]}`, (m) => `表示中の${m[1]}件${m[2]}`],
+    [/^All (\d+)$/, (m) => `Todas (${m[1]})`, (m) => `すべて（${m[1]}）`],
+    [/^(\d+) chosen$/, (m) => `${m[1]} ${pl(m[1], "elegida", "elegidas")}`, (m) => `${m[1]}件選択`],
     [/^Photo (\d+) of (\d+)$/, (m) => `Foto ${m[1]} de ${m[2]}`, (m) => `写真 ${m[1]}/${m[2]}`],
     [/^Add a photo of step (\d+)$/, (m) => `Agregar una foto del paso ${m[1]}`, (m) => `手順${m[1]}の写真を追加`],
     [/^\+(\d+) more$/, (m) => `+${m[1]} más`, (m) => `他${m[1]}件`],
@@ -624,8 +629,13 @@
   const amountOf = (s) => String(s || "").replace(/[\d.,]+|[½¼¾⅓⅔⅛⅜⅝⅞]/g, (x) => ` ${FRAC[x] ?? parseFloat(x.replace(",", "."))} `)
     .split(/\s+/).reduce((a, x) => a + (parseFloat(x) || 0), 0);
   const unitWord = (w, amount) => {
-    const u = UNIT_MAP.get(w.toLowerCase());
-    if (!u) return null;
+    let u = UNIT_MAP.get(w.toLowerCase());
+    if (!u) {   // written by hand in Spanish or Japanese ("Diente")
+      if (LANG === "ja" && BACK_UNIT.get(fold(w)) === "count") return "個";
+      u = UNIT_MAP.get(BACK_UNIT.get(fold(w)));
+      if (!u) return null;
+      u = { ...u, plural: null };
+    }
     if (LANG === "ja") return u.ja;
     const many = u.plural !== null ? u.plural : amountOf(amount) > 1;
     return many ? u.many : u.one;
@@ -658,6 +668,7 @@
     const u = UNITS.find((x) => x[0].includes(en));
     if (u) [u[1], u[2]].forEach((w) => BACK_UNIT.set(fold(w), en));
   }
+  for (const [forms, one, many, ja] of UNITS) [one, many, ja].forEach((w) => { if (!BACK_UNIT.has(fold(w))) BACK_UNIT.set(fold(w), forms[0]); });
   // English: units a recipe has in Spanish or Japanese ("taza", "diente", "al gusto", "大さじ")
   // shown the app's own way ("cup", "clove", "to taste"), plural by the amount
   function enUnit(word, amount) {
@@ -758,7 +769,7 @@
     if (el.closest(UNIT_HOME)) { unitsNode(n); return; }
     if (el.closest(MINE)) return;
     const yw = el.closest(".stepper .u") && yieldWord(norm(n.data));
-    if (yw) { n.data = yw; return; }
+    if (yw) { if (yw !== n.data) n.data = yw; return; }   // "muffins" is the same word in Spanish: writing it again would loop
     // the editor's "Makes 3 · of servings": "of" reads as the yield's label there
     if (norm(n.data) === "of" && el.closest("label.field")) { const w = ["Unidad", "単位"][L]; if (w && n.data !== w) n.data = w; return; }
     const short = el.closest(".side-foot") && SHORT.get(norm(n.data));

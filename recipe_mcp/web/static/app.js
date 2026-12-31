@@ -1478,6 +1478,8 @@ function beep(tone = timerPrefs().tone) {
     o.connect(g).connect(audio.destination); o.start(t0 + d); o.stop(t0 + d + len + 0.02);
   });
 }
+// seconds left from what a range timer has run (extra time included) to its long end
+const toMax = (t) => (t.max && !t.extended ? Math.max(0, t.max - (t.ran ?? t.total)) : 0);
 function renderTimers() {
   const box = $("#timers");
   const now = Date.now();
@@ -1487,7 +1489,7 @@ function renderTimers() {
       t.ringing = true; saveTimers();
       try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 300]); } catch { /* */ }
       if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
-        try { new Notification(t.max && !t.extended ? `${t.label} — check it` : `${t.label} — time's up`, { body: t.sub || "Cookbook timer", icon: "/static/icon.svg" }); } catch { /* */ }
+        try { new Notification(toMax(t) ? `${t.label} — check it` : `${t.label} — time's up`, { body: t.sub || "Cookbook timer", icon: "/static/icon.svg" }); } catch { /* */ }
       }
     }
     anyRing ||= t.ringing && !t.adding;   // quiet while you choose how much to add
@@ -1503,7 +1505,7 @@ function renderTimers() {
   box.dataset.sig = sig;
   box.innerHTML = timers.map((t) => {
     const left = t.paused != null ? t.paused : t.end - now;
-    const more = t.ringing && t.max && !t.extended ? t.max - t.total : 0;   // seconds to the long end
+    const more = t.ringing ? toMax(t) : 0;   // seconds to the long end
     return `<div class="timer ${t.ringing ? "ringing" : ""} ${more ? "check" : ""} ${t.adding ? "adding" : ""} ${t.paused != null ? "paused" : ""}" data-id="${t.id}">
       ${ic(t.ringing ? "flame" : "timer")}
       <div class="grow"><div class="clock">${t.ringing ? (more ? "Check it" : "Time's up") : fmtClock(left)}</div><div class="lb">${esc(t.label)}${t.sub ? " · " + esc(t.sub) : ""}</div></div>
@@ -1516,9 +1518,9 @@ function renderTimers() {
   $$(".timer", box).forEach((el) => {
     const t = timers.find((x) => String(x.id) === el.dataset.id);
     $(".tx", el).onclick = () => { if (t.adding) { t.adding = false; renderTimers(); return; } timers = timers.filter((x) => x !== t); saveTimers(); renderTimers(); };
-    const addTime = (sec) => { if (!(sec > 0)) return; t.end = Date.now() + sec * 1000; t.total = sec; t.ringing = false; t.adding = false; saveTimers(); renderTimers(); };
+    const addTime = (sec) => { if (!(sec > 0)) return; t.ran = (t.ran ?? t.total) + sec; t.end = Date.now() + sec * 1000; t.total = sec; t.ringing = false; t.adding = false; saveTimers(); renderTimers(); };
     const tm = $(".tm:not([data-add])", el);
-    if (tm) tm.onclick = () => { t.extended = true; addTime(t.max - t.total); t.total = t.max; saveTimers(); };
+    if (tm) tm.onclick = () => addTime(toMax(t));
     $$("[data-add]", el).forEach((b) => (b.onclick = () => addTime(Number(b.dataset.add) * 60)));
     const plus = $(".tplus", el);
     if (plus) plus.onclick = () => { t.adding = true; renderTimers(); setTimeout(() => { const i = $(`[data-id="${t.id}"] .tin`); if (i) i.focus(); }); };
