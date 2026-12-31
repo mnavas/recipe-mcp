@@ -1397,6 +1397,7 @@ function bindTimerChips(root, recipeName) {
 function startTimer(sec, label, sub, max = 0) {
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* no audio */ }
   if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+  if (max > sec && timerPrefs().start === "max") { sec = max; max = 0; }   // Settings: start at the long end
   timers.push({ id: Date.now() + Math.random(), label, sub, total: sec, max: max > sec ? max : 0, end: Date.now() + sec * 1000, paused: null, ringing: false });
   saveTimers();
   renderTimers();
@@ -1407,14 +1408,21 @@ function fmtClock(ms) {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
 }
-function beep() {
+// timer settings (Settings → Timers), kept in this browser
+const TIMER_DEFAULTS = { start: "min", tone: "chime", more: true };
+const timerPrefs = () => ({ ...TIMER_DEFAULTS, ...store.get("cb-timer", {}) });
+const TONES = [["chime", "Chime"], ["bell", "Bell"]];
+function beep(tone = timerPrefs().tone) {
   if (!audio) return;
   const t0 = audio.currentTime;
-  [0, 0.22, 0.44].forEach((d) => {
+  // chime: three quick rising notes · bell: a slower ding-dong that rings on
+  const notes = tone === "bell" ? [[0, 659, 0.9, "triangle"], [0.45, 523, 1.1, "triangle"]]
+    : [[0, 880, 0.18, "sine"], [0.22, 946, 0.18, "sine"], [0.44, 1012, 0.18, "sine"]];
+  notes.forEach(([d, f, len, type]) => {
     const o = audio.createOscillator(), g = audio.createGain();
-    o.type = "sine"; o.frequency.value = 880 + d * 300;
-    g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.18);
-    o.connect(g).connect(audio.destination); o.start(t0 + d); o.stop(t0 + d + 0.2);
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + len);
+    o.connect(g).connect(audio.destination); o.start(t0 + d); o.stop(t0 + d + len + 0.02);
   });
 }
 function renderTimers() {
@@ -1429,9 +1437,10 @@ function renderTimers() {
         try { new Notification(t.max && !t.extended ? `${t.label} — check it` : `${t.label} — time's up`, { body: t.sub || "Cookbook timer", icon: "/static/icon.svg" }); } catch { /* */ }
       }
     }
-    anyRing ||= t.ringing;
+    anyRing ||= t.ringing && !t.adding;   // quiet while you choose how much to add
   }
-  const sig = timers.map((t) => `${t.id}:${t.ringing}:${t.paused != null}`).join("|");
+  const sig = timers.map((t) => `${t.id}:${t.ringing}:${t.paused != null}:${!!t.adding}`).join("|");
+  const offerMore = timerPrefs().more;
   if (sig === box.dataset.sig) {
     for (const t of timers) {
       const el = box.querySelector(`[data-id="${t.id}"] .clock`);
@@ -1442,18 +1451,28 @@ function renderTimers() {
   box.innerHTML = timers.map((t) => {
     const left = t.paused != null ? t.paused : t.end - now;
     const more = t.ringing && t.max && !t.extended ? t.max - t.total : 0;   // seconds to the long end
-    return `<div class="timer ${t.ringing ? "ring" : ""} ${more ? "check" : ""} ${t.paused != null ? "paused" : ""}" data-id="${t.id}">
+    return `<div class="timer ${t.ringing ? "ringing" : ""} ${more ? "check" : ""} ${t.adding ? "adding" : ""} ${t.paused != null ? "paused" : ""}" data-id="${t.id}">
       ${ic(t.ringing ? "flame" : "timer")}
       <div class="grow"><div class="clock">${t.ringing ? (more ? "Check it" : "Time's up") : fmtClock(left)}</div><div class="lb">${esc(t.label)}${t.sub ? " · " + esc(t.sub) : ""}</div></div>
-      ${more ? `<button class="tm" title="Keep going to the long end">+${more < 60 ? `${more} s` : `${Math.round(more / 60)} min`}</button>` : ""}
+      ${t.adding ? `<span class="tadd">${[1, 5, 10].map((m) => `<button class="tm" data-add="${m}">+${m} min</button>`).join("")}<input class="tin" inputmode="numeric" placeholder="min" aria-label="Minutes to add"><button class="tok" title="Add">${ic("check", "s")}</button></span>`
+        : `${more ? `<button class="tm" title="Keep going to the long end">+${more < 60 ? `${more} s` : `${Math.round(more / 60)} min`}</button>` : ""}
+      ${t.ringing && offerMore ? `<button class="tplus" title="Add more time">${ic("plus", "s")}</button>` : ""}`}
       ${t.ringing ? "" : `<button class="tp" title="${t.paused != null ? "Resume" : "Pause"}">${ic(t.paused != null ? "play" : "pause", "s")}</button>`}
       <button class="tx" title="${t.ringing ? "Stop" : "Cancel"}">${ic(t.ringing ? "check" : "x", "s")}</button></div>`;
   }).join("");
   $$(".timer", box).forEach((el) => {
     const t = timers.find((x) => String(x.id) === el.dataset.id);
-    $(".tx", el).onclick = () => { timers = timers.filter((x) => x !== t); saveTimers(); renderTimers(); };
-    const tm = $(".tm", el);
-    if (tm) tm.onclick = () => { t.end = Date.now() + (t.max - t.total) * 1000; t.total = t.max; t.ringing = false; t.extended = true; saveTimers(); renderTimers(); };
+    $(".tx", el).onclick = () => { if (t.adding) { t.adding = false; renderTimers(); return; } timers = timers.filter((x) => x !== t); saveTimers(); renderTimers(); };
+    const addTime = (sec) => { if (!(sec > 0)) return; t.end = Date.now() + sec * 1000; t.total = sec; t.ringing = false; t.adding = false; saveTimers(); renderTimers(); };
+    const tm = $(".tm:not([data-add])", el);
+    if (tm) tm.onclick = () => { t.extended = true; addTime(t.max - t.total); t.total = t.max; saveTimers(); };
+    $$("[data-add]", el).forEach((b) => (b.onclick = () => addTime(Number(b.dataset.add) * 60)));
+    const plus = $(".tplus", el);
+    if (plus) plus.onclick = () => { t.adding = true; renderTimers(); setTimeout(() => { const i = $(`[data-id="${t.id}"] .tin`); if (i) i.focus(); }); };
+    const tin = $(".tin", el), tok = $(".tok", el);
+    const own = () => addTime(Math.round(parseFloat(String(tin.value).replace(",", ".")) * 60));
+    if (tok) tok.onclick = own;
+    if (tin) tin.onkeydown = (e) => { if (e.key === "Enter") own(); if (e.key === "Escape") { t.adding = false; renderTimers(); } };
     const tp = $(".tp", el);
     if (tp) tp.onclick = () => { if (t.paused != null) { t.end = Date.now() + t.paused; t.paused = null; } else { t.paused = t.end - Date.now(); } saveTimers(); renderTimers(); };
   });
@@ -2043,6 +2062,13 @@ function openSettings() {
         <span class="seg" id="stUnits">${UNIT_SYSTEMS.map(([k, l]) => `<button data-u="${k}" class="${s.units === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
       <div class="setrow"><div class="grow"><div class="t">Look</div></div>
         <span class="seg" id="stTheme">${[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button data-t="${k}" class="${theme === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
+      <div class="setrow"><div class="grow"><div class="t">Timers with a range</div><div class="s">For “35-40 min”: count to the shortest time and check it, or straight to the longest</div></div>
+        <span class="seg" id="stTStart">${[["min", "Shortest"], ["max", "Longest"]].map(([k, l]) => `<button data-v="${k}" class="${timerPrefs().start === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
+      <div class="setrow"><div class="grow"><div class="t">Alarm sound</div><div class="s">What a timer plays when it's done</div></div>
+        <span class="seg" id="stTone">${TONES.map(([k, l]) => `<button data-v="${k}" class="${timerPrefs().tone === k ? "on" : ""}">${l}</button>`).join("")}</span>
+        <button class="btn small" id="stToneTry" title="Play it">${ic("play", "s")} Try</button></div>
+      <div class="setrow"><div class="grow"><div class="t">More time when a timer ends</div><div class="s">A + button on the timer: add 1, 5, 10 minutes or your own</div></div>
+        <span class="toggle ${timerPrefs().more ? "on" : ""}" id="stTMore" role="switch" aria-checked="${timerPrefs().more}" tabindex="0"><i></i></span></div>
       <div class="setrow"><div class="grow"><div class="t">Examples</div><div class="s" id="stExS">${d.examples_here
         ? `${d.examples_here} example${d.examples_here === 1 ? " is" : "s are"} in your cookbook (recipes and a demo book). Remove them to keep only your own; examples you've changed stay.`
         : `${d.examples} staple recipes and a demo book, for trying things out`}</div></div>
@@ -2055,6 +2081,13 @@ function openSettings() {
     $("#stModel").onchange = async (e) => { await save({ model: e.target.value }, "Claude model changed"); renderChat(); };
     $$("#stUnits button").forEach((b) => (b.onclick = () => { $$("#stUnits button").forEach((x) => x.classList.toggle("on", x === b)); setUnits(b.dataset.u); }));
     $$("#stTheme button").forEach((b) => (b.onclick = () => { $$("#stTheme button").forEach((x) => x.classList.toggle("on", x === b)); setTheme(b.dataset.t); }));
+    const setTP = (k, v) => { store.set("cb-timer", { ...timerPrefs(), [k]: v }); renderTimers(); };
+    $$("#stTStart button").forEach((b) => (b.onclick = () => { $$("#stTStart button").forEach((x) => x.classList.toggle("on", x === b)); setTP("start", b.dataset.v); }));
+    const tryTone = () => { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* no audio */ } beep(); };
+    $$("#stTone button").forEach((b) => (b.onclick = () => { $$("#stTone button").forEach((x) => x.classList.toggle("on", x === b)); setTP("tone", b.dataset.v); tryTone(); }));
+    $("#stToneTry").onclick = tryTone;
+    const tm = $("#stTMore");
+    tm.onclick = tm.onkeydown = (e) => { if (e.type === "keydown" && e.key !== " " && e.key !== "Enter") return; e.preventDefault(); const on = !timerPrefs().more; setTP("more", on); tm.classList.toggle("on", on); tm.setAttribute("aria-checked", on); };
     const st = $("#stStarters");
     if (st) st.onclick = async () => { try { const r = await api("/api/starters", { body: {} }); toast(r.added || r.books ? `Added ${r.added} recipes${r.books ? " and the demo book" : ""}` : "You already have all of them"); dlg.close(); await refresh(); } catch (e) { fail(e); } };
     const rm = $("#stExRemove");

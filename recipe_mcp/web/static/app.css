@@ -422,7 +422,8 @@ textarea.in { resize: vertical; line-height: 1.5; }
 .timer .grow { flex: 1; min-width: 0; }
 .timer button { border: 0; background: rgba(255, 255, 255, .12); color: inherit; width: 30px; height: 30px; border-radius: 9px;
   cursor: pointer; display: grid; place-items: center; }
-.timer.ring { background: var(--tomato); animation: ring 1s infinite; }
+/* "ringing", not "ring": that's the cook card's progress circle (.ring, .ring span) */
+.timer.ringing { background: var(--tomato); animation: ring 1s infinite; }
 .timer.paused .clock { opacity: .55; }
 .timer .clock { white-space: nowrap; }
 /* a range rang at its short end: "Check it", the step's time, and "+5 min" to the long end */
@@ -431,6 +432,13 @@ textarea.in { resize: vertical; line-height: 1.5; }
 .timer.check .lb { max-width: 190px; }
 .timer .tm { width: auto; padding: 0 11px; font-weight: 700; font-size: 13px; white-space: nowrap; background: rgba(255, 255, 255, .22); }
 .timer .tm:hover { background: rgba(255, 255, 255, .32); }
+.timer.ringing { width: max-content; max-width: calc(100vw - 32px); }
+/* adding time: the choices get a line of their own under the timer */
+.timer.adding { display: grid; grid-template-columns: auto 1fr auto; row-gap: 8px; width: 372px; }
+.timer .tadd { display: flex; gap: 6px; align-items: center; }
+.timer.adding .tadd { grid-row: 2; grid-column: 1 / -1; padding-left: 30px; }
+.timer .tin { width: 52px; height: 30px; border: 0; border-radius: 9px; padding: 0 8px; font: inherit; font-size: 13px;
+  background: rgba(255, 255, 255, .92); color: var(--ink); }
 
 body:has(.cook:not([hidden])) .timers { left: 16px; bottom: 96px; }
 
