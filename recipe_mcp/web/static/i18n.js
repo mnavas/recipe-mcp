@@ -744,7 +744,7 @@
 
   // the cook's own words: never translated
   const MINE = [
-    ".nm", ".txt", ".r-title", ".rname", ".notes", ".big", ".k-sec", ".cook .t", ".r-title-in", ".r-foot a", ".rcard h3", ".headnote", ".minitag", ".msg", ".tile", ".mh",
+    ".nm", ".txt", ".r-title", ".rname", ".notes", ".cook-step .big", ".k-sec", ".cook .t", ".r-title-in", ".r-foot a", ".rcard h3", ".headnote", ".minitag", ".msg", ".tile", ".mh",
     ".chip[data-tag]:not([data-tag=''])", ".tagsin .chip", ".ing-sec", ".step-sec", ".nstep", ".nstep-sec",
     ".note-card div[style*='pre-wrap']", ".r-notes", ".notes-txt", "figcaption",
     "textarea", "input", "code", "pre", "[contenteditable]", ".i18n-keep",

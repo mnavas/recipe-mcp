@@ -1334,7 +1334,7 @@ function renderCook() {
         <div class="s">${finished ? "All steps done" : `Step ${idx + 1} of ${n}`} · ${esc(makes(c.servings, c.yield_unit))}${scaled ? ` (×${num(c.scale.factor)})` : ""}</div>
         <div class="progress"><i style="width:${n ? (done / n) * 100 : 0}%"></i></div></div>
       <span class="seg" id="cUnits">${UNIT_SYSTEMS.map(([k, l]) => `<button data-u="${k}" class="${unitsMode() === k ? "on" : ""}">${l}</button>`).join("")}</span>
-      <button class="btn" id="cAsk" title="Ask Claude (A)">${ic("spark", "s")}<span>Ask Claude</span></button>
+      ${S.data && S.data.claude ? `<button class="btn" id="cAsk" title="Ask Claude (A)">${ic("spark", "s")}<span>Ask Claude</span></button>` : ""}
       <button class="iconbtn" id="cMore" title="More">${ic("more")}</button>
     </div>
     <div class="cook-tabs"><span class="seg"><button id="tStep" class="on">Step</button><button id="tIngs">Ingredients · ${checked.size}/${c.ingredients.length}</button></span></div>
@@ -1356,7 +1356,7 @@ function renderCook() {
                  : `<button class="btn big herb" id="cNext">${ic("check")} ${idx === n - 1 ? "Last step done" : "Done · next"} <kbd style="border-color:rgba(255,255,255,.5)">Space</kbd></button>`}
     </div>`;
   $("#cClose").onclick = closeCook;
-  $("#cAsk").onclick = () => toggleChat(true);
+  if ($("#cAsk")) $("#cAsk").onclick = () => toggleChat(true);
   $$("#cUnits button").forEach((b) => (b.onclick = () => setUnits(b.dataset.u)));
   $("#cMore").onclick = (e) => popover(e.currentTarget, [
     { icon: "undo", label: "Start over", run: async () => { for (let i = 0; i < n; i++) if (c.steps[i].done) await cookPost({ step: i, done: false }); S.cookIdx = 0; await reloadCook(); } },
