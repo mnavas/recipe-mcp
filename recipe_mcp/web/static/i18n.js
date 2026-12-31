@@ -460,6 +460,11 @@
     ["or ask Claude to write them.", "o pide a Claude que las escriba.", "または Claude に書いてもらいましょう。"],
   ];
 
+  // shorter words where room is tight: the bar under the recipe list
+  const SHORT = new Map(L < 0 ? [] : [
+    ["New book", ["Nuevo", "新しい本"][L]],
+  ]);
+
   /* ------------------------------------------------------------ patterns
      Texts with numbers or names in them. A group written @n is translated too. */
   const pl = (n, one, many) => (Number(n) === 1 ? one : many);
@@ -629,7 +634,8 @@
     if (!el || el.closest("script, style")) return;
     if (el.closest(UNIT_HOME)) { unitsNode(n); return; }
     if (el.closest(MINE)) return;
-    const t = trNode(n.data);
+    const short = el.closest(".side-foot") && SHORT.get(norm(n.data));
+    const t = short ? n.data.replace(norm(n.data), short) : trNode(n.data);
     if (t !== n.data) { n.data = t; if (DEBUG) made.add(norm(t)); }
     else if (DEBUG && /[A-Za-z]{2}/.test(t) && !made.has(norm(t))) missing.add(norm(t));
   }
@@ -694,7 +700,12 @@
   css.textContent = `.lang-units{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;color:var(--ink-2);cursor:pointer}
     .lang-units input{width:16px;height:16px;accent-color:var(--accent,currentColor)}
     .lang-units:has(input:disabled){opacity:.5;cursor:default}
-    .lang-pick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}`;
+    .lang-pick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+    /* Spanish and Japanese words are longer: keep the bar under the list inside the sidebar */
+    html:not([lang=en]) .side-foot{gap:4px;padding-left:8px;padding-right:8px}
+    html:not([lang=en]) .side-foot .btn.small{padding-left:9px;padding-right:9px;gap:5px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    html:not([lang=en]) .side-foot .iconbtn{width:32px;flex-shrink:0}
+    @media (min-width:821px) and (max-width:1280px){html:not([lang=en]) .side-foot .btn.small svg{display:none}}`;
   document.head.append(css);
 
   const start = () => {
