@@ -295,7 +295,6 @@
     ["Language", "Idioma", "言語"],
     ["The language of the app. Your recipes stay as you wrote them.", "El idioma de la app. Tus recetas quedan tal como las escribiste.", "アプリの言語です。レシピは書いたままです。"],
     ["Translate measurement units too (cups, spoons, pinches…)", "Traducir también las unidades de medida (tazas, cucharas, pizcas…)", "計量単位も翻訳する（カップ、大さじ、ひとつまみ…）"],
-    ["Confirm", "Confirmar", "確定"],
 
     // phone, sharing
     ["Copy", "Copiar", "コピー"],
@@ -682,16 +681,17 @@
     row.innerHTML = `<div class="grow"><div class="t">${esc(tr("Language"))}</div>
         <div class="s">${esc(tr("The language of the app. Your recipes stay as you wrote them."))}</div>
         <label class="lang-units"><input type="checkbox" id="stLangUnits" ${UNITS_ON ? "checked" : ""}> <span>${esc(tr("Translate measurement units too (cups, spoons, pinches…)"))}</span></label></div>
-      <div class="lang-pick"><select class="in i18n-keep" id="stLang">${LANGS.map(([k, l]) => `<option value="${k}" ${k === LANG ? "selected" : ""}>${l}</option>`).join("")}</select>
-        <button class="btn small primary" id="stLangOk" disabled>${esc(tr("Confirm"))}</button></div>`;
+      <div class="lang-pick"><select class="in i18n-keep" id="stLang">${LANGS.map(([k, l]) => `<option value="${k}" ${k === LANG ? "selected" : ""}>${l}</option>`).join("")}</select></div>`;
     after.after(row);
-    const sel = row.querySelector("#stLang"), box = row.querySelector("#stLangUnits"), ok = row.querySelector("#stLangOk");
-    const sync = () => {
-      ok.disabled = sel.value === LANG && box.checked === UNITS_ON;
-      box.disabled = sel.value === "en";
-    };
+    const sel = row.querySelector("#stLang"), box = row.querySelector("#stLangUnits");
+    const sync = () => { box.disabled = sel.value === "en"; };
     sel.onchange = sync; box.onchange = sync; sync();
-    ok.onclick = () => { set("cb-lang", sel.value); set("cb-lang-units", box.checked ? "1" : "0"); location.reload(); };
+    // applied when Settings closes (Done, ×, Esc), like the dialog's other settings
+    const dlg = row.closest("dialog");
+    if (dlg) dlg.addEventListener("close", () => {
+      if (sel.value === LANG && box.checked === UNITS_ON) return;
+      set("cb-lang", sel.value); set("cb-lang-units", box.checked ? "1" : "0"); location.reload();
+    }, { once: true });
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
