@@ -296,26 +296,104 @@ def _factor(recipe: dict, factor=None, servings=None, weight=None) -> tuple[floa
     return f, {"factor": f}
 
 
-TIMER_RE = re.compile(
-    r"(?P<a>\d+(?:[.,]\d+)?)(?:\s*(?:-|–|to)\s*(?P<b>\d+(?:[.,]\d+)?))?\s*"
-    r"(?P<u>hours?|hrs?|h|minutes?|mins?|seconds?|secs?)\b",
+# numbers in steps: digits, or words ("una hora", "dos minutos", "an hour")
+_TWORDS = {"un": 1, "una": 1, "uno": 1, "an": 1, "one": 1, "dos": 2, "two": 2, "tres": 3, "three": 3,
+           "cuatro": 4, "four": 4, "cinco": 5, "five": 5, "seis": 6, "six": 6, "siete": 7, "seven": 7,
+           "ocho": 8, "eight": 8, "nueve": 9, "nine": 9, "diez": 10, "ten": 10, "doce": 12, "twelve": 12,
+           "quince": 15, "fifteen": 15, "veinte": 20, "twenty": 20, "treinta": 30, "thirty": 30,
+           "cuarenta": 40, "forty": 40, "cuarenta y cinco": 45, "forty-five": 45, "sesenta": 60, "sixty": 60}
+_TNUM = (r"(?:\d+(?:[.,]\d+)?|(?<![a-záéíóúñ])(?:"
+         + "|".join(sorted((re.escape(w) for w in _TWORDS), key=len, reverse=True))
+         + r")(?![a-záéíóúñ]))")
+_L = r"(?![a-záéíóúñ])"   # a Latin unit ends its word ("5 m" isn't minutes, "minutos" isn't "min" + "utos")
+_TH = rf"(?:(?:hours?|hrs?|horas?|hs|h){_L}|時間)"
+_TM = rf"(?:(?:minutes?|mins?|minutos?|min\.?|m){_L}|分)"
+_TS = rf"(?:(?:seconds?|secs?|segundos?|seg|s){_L}|秒)"
+_TUNIT = rf"(?:{_TH}|(?:minutes?|mins?|minutos?){_L}|分|{_TS})"
+# one time made of parts: "1 hora y 30 minutos", "1 h 30", "1h30", "1時間30分", "2 horas y media";
+# and times said in words: "media hora", "half an hour", "un cuarto de hora"
+_COMPOUND_RE = re.compile(
+    rf"(?P<h>{_TNUM})\s*{_TH}\s*,?\s*(?:"
+    rf"(?:y|and|con|&)\s*(?:(?P<half>media|(?:a\s+)?half){_L}|(?P<m>\d+)\s*{_TM})"
+    rf"|(?P<m2>\d{{1,2}})(?:\s*{_TM}|(?=\s*(?:[.,;:)!]|$)))"
+    rf"|(?P<m3>\d{{2}})(?!\d))"
+    rf"|(?P<halfhour>media\s+hora|half\s+an\s+hour){_L}"
+    rf"|(?P<quarter>un\s+cuarto\s+de\s+hora|(?:a\s+)?quarter\s+of\s+an\s+hour){_L}",
     re.IGNORECASE)
+_SINGLE_RE = re.compile(rf"(?P<a>{_TNUM})\s*(?P<u>{_TUNIT})", re.IGNORECASE)
+_RSEP = r"\s*(?:-|–|—|~|〜|(?:to|or|a|o)(?![a-záéíóúñ]))\s*"
+# "4-6 h", "20 a 30 minutos", "dos a tres horas": the unit comes once, at the end
+_SHARED_RE = re.compile(rf"(?P<a>{_TNUM}){_RSEP}(?P<b>{_TNUM})\s*(?P<u>{_TUNIT})", re.IGNORECASE)
+_RSEP_RE = re.compile(_RSEP, re.IGNORECASE)
+_TSTART_RE = re.compile(rf"{_TNUM}|(?<![a-záéíóúñ])(?:media|half|a\s+quarter|quarter)(?![a-záéíóúñ])", re.IGNORECASE)
+
+
+def _tnum(s: str) -> float:
+    s = s.strip().lower()
+    return float(_TWORDS[s]) if s in _TWORDS else float(s.replace(",", "."))
+
+
+def _tmult(u: str) -> int:
+    u = u.lower()
+    if u.startswith("h") or u == "時間":
+        return 3600
+    if u.startswith("s") or u == "秒":
+        return 1
+    return 60
+
+
+def _duration(text: str, i: int):
+    """The time that starts at text[i], as (end, seconds), or None."""
+    m = _COMPOUND_RE.match(text, i)
+    if m:
+        if m["halfhour"]:
+            return m.end(), 1800
+        if m["quarter"]:
+            return m.end(), 900
+        mins = 30 if m["half"] else int(m["m"] or m["m2"] or m["m3"])
+        return m.end(), int(_tnum(m["h"]) * 3600 + mins * 60)
+    m = _SINGLE_RE.match(text, i)
+    if m:
+        return m.end(), int(_tnum(m["a"]) * _tmult(m["u"]))
+    return None
 
 
 def timers(text: str) -> list[dict]:
-    """'Bulk ferment 4-6 h, rest 30 min' -> [{label, seconds, max_seconds}]."""
-    out = []
-    for m in TIMER_RE.finditer(text):
-        u = m["u"].lower()
-        mult = 3600 if u.startswith("h") else 1 if u.startswith("s") else 60
-        a = float(m["a"].replace(",", "."))
-        b = float(m["b"].replace(",", ".")) if m["b"] else None
-        sec = int(a * mult)
-        if sec <= 0 or sec > 72 * 3600:
+    """'Bulk ferment 4-6 h, rest 30 min' -> [{label, seconds, max_seconds}].
+
+    A range ("4-6 h", "45 min - 1 h", "20 a 30 minutos", "1 h 30 - 2 h") gives the
+    short end in seconds and the long end in max_seconds. "1 hora y 30 minutos",
+    "1 h 30" and "media hora" are one timer each.
+    """
+    out, i = [], 0
+    while True:
+        m = _TSTART_RE.search(text, i)
+        if not m:
+            break
+        start = m.start()
+        shared = _SHARED_RE.match(text, start)
+        if shared:
+            mult = _tmult(shared["u"])
+            end, sec, mx = shared.end(), int(_tnum(shared["a"]) * mult), int(_tnum(shared["b"]) * mult)
+        else:
+            d = _duration(text, start)
+            if not d:
+                i = m.end()
+                continue
+            (end, sec), mx = d, None
+            sep = _RSEP_RE.match(text, end)
+            d2 = _duration(text, sep.end()) if sep else None
+            if d2:
+                end, mx = d2
+        if mx is not None and mx < sec:
+            sec, mx = mx, sec
+        if mx == sec:
+            mx = None
+        i = end
+        if sec <= 0 or (mx or sec) > 72 * 3600:
             continue
-        out.append({"label": m.group(0).strip(), "seconds": sec,
-                    "max_seconds": int(b * mult) if b else None,
-                    "start": m.start(), "end": m.end()})
+        out.append({"label": text[start:end].strip(), "seconds": sec, "max_seconds": mx,
+                    "start": start, "end": end})
     return out
 
 
@@ -373,7 +451,9 @@ def recipe_view(recipe: dict, *, factor=None, servings=None, weight=None,
         "factor": round(f, 6),
         "scale": scale,
         "servings": round(base_serv * f, 2),
-        "times": {k: {"minutes": recipe[k], "text": times.text(recipe[k])} for k in times.FIELDS if recipe.get(k)},
+        "times": {k: {"minutes": recipe[k], "text": times.range_text(recipe[k], recipe.get(times.MAX_OF[k])),
+                      **({"max_minutes": recipe[times.MAX_OF[k]]} if recipe.get(times.MAX_OF[k]) else {})}
+                  for k in times.FIELDS if recipe.get(k)},
         "mode": mode,
         "ingredients": shown,
         "total_grams": round(total, 1) if total else None,

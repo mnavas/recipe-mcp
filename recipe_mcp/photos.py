@@ -185,3 +185,28 @@ def describe(recipe: dict) -> list[dict]:
 
 def file_name(entry: dict) -> str:
     return f"{entry['id']}.{entry.get('ext') or 'jpg'}"
+
+
+# A recipe's icon, the little square in lists: an emoji ("🍗") or a picture of
+# its own ("photo:3f2a….jpg", stored with the photos). Without one, the list
+# shows the dish photo, else the recipe's first letter.
+ICON_PHOTO_RE = re.compile(r"^photo:([0-9a-f]{16})\.(jpg|png|webp)$")
+
+
+def clean_icon(value) -> str:
+    """A valid icon, or "" for none."""
+    v = str(value or "").strip()
+    if not v:
+        return ""
+    if v.startswith("photo:"):
+        return v if ICON_PHOTO_RE.match(v) else ""
+    # an emoji or two: short, and nothing that could be markup
+    if len(v) > 16 or any(c in v for c in "<>&\"'"):
+        return ""
+    return v
+
+
+def icon_file(value) -> str | None:
+    """The photo file name of a picture icon, else None."""
+    m = ICON_PHOTO_RE.match(str(value or ""))
+    return f"{m.group(1)}.{m.group(2)}" if m else None

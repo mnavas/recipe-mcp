@@ -334,7 +334,7 @@ class Kitchen:
                         "servings": r.get("servings", 1), "yield_unit": r.get("yield_unit", "serving"),
                         "tags": r.get("tags", []), "n_ingredients": len(r.get("ingredients", [])),
                         "n_steps": len(r.get("steps", [])), "updated_at": r.get("updated_at", ""),
-                        "cover": _cover(r), **times_mod.of(r),
+                        "cover": _cover(r), "icon": r.get("icon") or None, **times_mod.of(r),
                         "search": " ".join([r.get("name", ""), " ".join(r.get("tags", [])),
                                             " ".join(i.get("name", "") for i in r.get("ingredients", [])),
                                             r.get("notes", "")]).lower()})
@@ -462,13 +462,17 @@ def clean_recipe(body: dict, existing: dict | None = None) -> dict:
         r.pop("step_sections", None)
     r["notes"] = str(body.get("notes", r.get("notes", "")) or "")
     r["source"] = str(body.get("source", r.get("source", "")) or "")
-    for f in times_mod.FIELDS:  # "1 h 30", "45 min" or minutes; empty removes it
+    for f in times_mod.FIELDS:  # "1 h 30", "45 min", a range "20-30 min" or minutes; empty removes it
         if f in body:
-            v = times_mod.minutes(body[f])
-            if v:
-                r[f] = v
+            lo, hi = times_mod.time_range(body[f])
+            if lo:
+                r[f] = lo
             else:
                 r.pop(f, None)
+            if lo and hi:
+                r[times_mod.MAX_OF[f]] = hi
+            else:
+                r.pop(times_mod.MAX_OF[f], None)
     tags = body.get("tags", r.get("tags", [])) or []
     seen, out = set(), []
     for t in tags:
@@ -478,6 +482,12 @@ def clean_recipe(body: dict, existing: dict | None = None) -> dict:
             out.append(t)
     r["tags"] = out
     r["photos"] = photos_mod.clean(body.get("photos", r.get("photos")), len(r["steps"]))
+    if "icon" in body:  # an emoji or "photo:<file>"; empty goes back to the dish photo or the letter
+        icon = photos_mod.clean_icon(body["icon"])
+        if icon:
+            r["icon"] = icon
+        else:
+            r.pop("icon", None)
     return r
 
 
@@ -514,7 +524,7 @@ async def index(request: Request):
     # each script/style address carries its file's own stamp, so a browser fetches the new
     # one after an update instead of running the copy it saved (that hid v0.5.0's headings)
     page = (STATIC / "index.html").read_text(encoding="utf-8")
-    for name in ("app.css", "app.js"):
+    for name in ("app.css", "app.js", "i18n.js"):
         stamp = int((STATIC / name).stat().st_mtime)
         page = page.replace(f"/static/{name}?v=1", f"/static/{name}?v={VERSION}-{stamp}")
     return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
@@ -640,6 +650,17 @@ async def photo_add(request: Request):
     saved = save(r)
     return JSONResponse({"photo": new, "photos": saved["photos"], "updated_at": saved["updated_at"],
                          "undo": k.remember_undo(before)})
+
+
+async def icon_add(request: Request):
+    """Raw image body: stored with the photos; answers the icon value to save on the recipe."""
+    k = kitchen()
+    data = await request.body()
+    try:
+        entry = await asyncio.to_thread(k.photos.add, data)
+    except (ValueError, RuntimeError) as e:
+        return err(str(e))
+    return JSONResponse({"icon": "photo:" + photos_mod.file_name(entry)})
 
 
 async def photo_edit(request: Request):
@@ -869,7 +890,7 @@ def _book_payload(k: Kitchen, bid: str) -> dict:
                          "headnote": bool(r.get("headnote")), "origin": r.get("origin"),
                          "origin_changed": k.books.origin_changed(bid, rid),
                          "n_ingredients": len(r.get("ingredients", [])), "n_steps": len(r.get("steps", [])),
-                         "cover": _cover(r)})
+                         "cover": _cover(r), "icon": r.get("icon") or None})
         ch["recipes"] = rows
     return b
 
@@ -978,6 +999,10 @@ async def book_recipe_put(request: Request):
             return err(str(e))
         # no headings left in the editor means no step sections (not "keep the old ones")
         patch.setdefault("step_sections", [])
+        # what the editor cleared must go: the store merges, so a missing key would keep the old value
+        for f in ("icon", *times_mod.FIELDS):
+            if f in body:
+                patch.setdefault(f, None)
     for f in ("headnote", "editor_notes"):
         if f in body:
             patch[f] = str(body[f] or "")
@@ -1329,13 +1354,15 @@ If there is no recipe, set ok to false and say why in problem."""
         data["step_sections"] = secs
     for f in times_mod.FIELDS:
         try:
-            v = times_mod.minutes(data.get(f))
+            v, hi = times_mod.time_range(data.get(f))
         except ValueError:
-            v = None
+            v, hi = None, None
         if v:
             data[f] = v
         else:
             data.pop(f, None)
+        if v and hi:
+            data[times_mod.MAX_OF[f]] = hi
     return JSONResponse({"draft": data})
 
 
@@ -1395,6 +1422,7 @@ def create_app() -> Starlette:
         Route("/api/books/{bid}/recipes/{rid}/photos", photo_add, methods=["POST"]),
         Route("/api/books/{bid}/recipes/{rid}/photos/{pid}", photo_edit, methods=["PUT", "DELETE"]),
         Route("/photos/{name}", photo_file),
+        Route("/api/icon", icon_add, methods=["POST"]),
         Route("/api/undo/{token}", undo, methods=["POST"]),
         Route("/api/starters", starters, methods=["POST"]),
         Route("/api/examples/remove", examples_remove, methods=["POST"]),

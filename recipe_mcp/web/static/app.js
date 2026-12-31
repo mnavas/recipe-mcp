@@ -55,7 +55,10 @@ const ic = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidd
 
 const TILE = ["#C8472D", "#E08A1E", "#4F7A3A", "#7B4B6E", "#2F6F7A", "#7A5236", "#8C8A2E", "#B4533A", "#3E6A9A"];
 function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
-function tile(name, big = false, cover = null) {
+// a recipe's own icon: an emoji, or "photo:<file>" (a picture of its own)
+function tile(name, big = false, cover = null, icon = null) {
+  if (icon && icon.startsWith("photo:")) return `<span class="tile photo${big ? " big" : ""}"><img src="/photos/${esc(icon.slice(6))}?t=1" alt="" loading="lazy"></span>`;
+  if (icon) return `<span class="tile emoji${big ? " big" : ""}" style="background:color-mix(in srgb,${TILE[hash(name) % TILE.length]} 16%,var(--paper-2))">${esc(icon)}</span>`;
   if (cover) return `<span class="tile photo${big ? " big" : ""}"><img src="/photos/${esc(cover)}?t=1" alt="" loading="lazy"></span>`;
   const c = TILE[hash(name) % TILE.length];
   const letter = (String(name).trim().match(/\p{L}|\d/u) || ["?"])[0].toUpperCase();
@@ -276,9 +279,9 @@ function renderList() {
   const cur = S.route.id;
   $("#rlist").innerHTML = list.length ? list.map((r, i) => `
       <a class="rrow ${r.id === cur ? "on" : ""}" href="${recipeHash(r.id)}" style="--i:${Math.min(i, 20)}">
-        ${tile(r.name, false, r.cover)}
+        ${tile(r.name, false, r.cover, r.icon)}
         <div style="min-width:0"><div class="rname">${esc(r.name)}</div>
-        <div class="rmeta">${esc(makes(r.servings, r.yield_unit))}${r.total_minutes || r.prep_minutes ? " · " + esc(dur(r.total_minutes || r.prep_minutes)) : ""}${r.tags.length ? " · " + esc(r.tags.slice(0, r.total_minutes || r.prep_minutes ? 1 : 2).join(", ")) : ""}</div></div>
+        <div class="rmeta">${esc(makes(r.servings, r.yield_unit))}${r.total_minutes || r.prep_minutes ? " · " + esc(r.total_minutes ? durR(r, "total_minutes") : durR(r, "prep_minutes")) : ""}${r.tags.length ? " · " + esc(r.tags.slice(0, r.total_minutes || r.prep_minutes ? 1 : 2).join(", ")) : ""}</div></div>
         ${cooking.has(r.id) ? '<span class="cooking-dot" title="Cooking now"></span>' : ""}
       </a>`).join("")
     : `<div class="none">${d.recipes.length ? `Nothing matches “${esc(S.q || S.tag)}”.<br><button class="btn small" id="clearQ" style="margin-top:10px">Show all recipes</button>` : "No recipes yet."}</div>`;
@@ -316,8 +319,8 @@ function renderHome() {
   const cooking = d.cooking || [];
   const card = (r, i) => `
     <a class="rcard" href="${recipeHash(r.id)}" style="--i:${i}">
-      ${tile(r.name, true, r.cover)}
-      <div><h3>${esc(r.name)}</h3><div class="rmeta">${esc(makes(r.servings, r.yield_unit))} · ${r.total_minutes || r.prep_minutes ? `${ic("timer", "s")} ${esc(r.total_minutes ? dur(r.total_minutes) : "prep " + dur(r.prep_minutes))}` : `${r.n_ingredients} ingredients · ${r.n_steps} steps`}</div></div>
+      ${tile(r.name, true, r.cover, r.icon)}
+      <div><h3>${esc(r.name)}</h3><div class="rmeta">${esc(makes(r.servings, r.yield_unit))} · ${r.total_minutes || r.prep_minutes ? `${ic("timer", "s")} ${esc(r.total_minutes ? durR(r, "total_minutes") : "prep " + durR(r, "prep_minutes"))}` : `${r.n_ingredients} ingredients · ${r.n_steps} steps`}</div></div>
       <div class="tags">${r.tags.slice(0, 3).map((t) => `<span class="minitag">${esc(t)}</span>`).join("")}</div>
     </a>`;
   const filt = S.q || S.tag;
@@ -335,7 +338,7 @@ function renderHome() {
       <div class="groups">${d.tags.map(([t, n], i) => {
         const some = d.recipes.filter((r) => r.tags.includes(t)).slice(0, 3);
         return `<button class="group" data-tag="${esc(t)}" style="--i:${Math.min(i, 16)}">
-          <span class="g-tiles">${some.map((r) => tile(r.name, false, r.cover)).join("")}</span>
+          <span class="g-tiles">${some.map((r) => tile(r.name, false, r.cover, r.icon)).join("")}</span>
           <span class="g-name">${esc(t)}</span><span class="g-n">${n} recipe${n === 1 ? "" : "s"}</span></button>`;
       }).join("")}</div>` : ""}
     <div class="section-h"><h2>${filt ? "Matching recipes" : "All recipes"}</h2><span class="hint">${list.length}${S.tag ? ` · in “${esc(S.tag)}”` : ""}</span>
@@ -595,8 +598,8 @@ function renderRecipe() {
     ${bk && r.headnote ? `<p class="headnote">${esc(r.headnote)}</p>` : ""}
     <div class="r-meta">
       <span>Makes <b>${esc(makes(base, r.yield_unit))}</b></span>
-      ${r.prep_minutes ? `<span title="Hands-on time">${ic("timer", "s")} Prep <b>${dur(r.prep_minutes)}</b></span>` : ""}
-      ${r.total_minutes ? `<span title="From starting to eating, waiting included">${r.prep_minutes ? "" : ic("timer", "s") + " "}Ready in <b>${dur(r.total_minutes)}</b></span>` : ""}
+      ${r.prep_minutes ? `<span title="Hands-on time">${ic("timer", "s")} Prep <b>${durR(r, "prep_minutes")}</b></span>` : ""}
+      ${r.total_minutes ? `<span title="From starting to eating, waiting included">${r.prep_minutes ? "" : ic("timer", "s") + " "}Ready in <b>${durR(r, "total_minutes")}</b></span>` : ""}
       <span>${r.ingredients.length} ingredients</span><span>${r.steps.length} steps</span>
       ${v.total_grams ? `<span>${num(v.total_grams * (1 / f))} g in all</span>` : ""}
     </div>
@@ -845,7 +848,30 @@ function parseDur(v) {  // → minutes, 0 for empty, null for "that isn't a time
   }
   return any ? Math.round(t) : null;
 }
-function timesText(r) { return [["prep_minutes", "Prep"], ["total_minutes", "Ready in"]].filter(([k]) => r[k]).map(([k, l]) => `${l} ${dur(r[k])}`).join(" · "); }
+// a time may be a range: "20-30 min", "1-2 h", "45 min - 1 h" (times.py: shorter end in
+// prep_minutes / total_minutes, longer in prep_max_minutes / total_max_minutes)
+function durRange(lo, hi) {
+  lo = Math.round(Number(lo) || 0); hi = Math.round(Number(hi) || 0);
+  if (!lo) return ""; if (!hi || hi <= lo) return dur(lo);
+  if (hi < 60) return `${lo}–${hi} min`;
+  if (lo % 60 === 0 && hi % 60 === 0 && hi < 1440) return `${lo / 60}–${hi / 60} h`;
+  if (lo % 1440 === 0 && hi % 1440 === 0) return `${lo / 1440}–${hi / 1440} days`;
+  return `${dur(lo)} – ${dur(hi)}`;
+}
+const durR = (r, k) => durRange(r[k], r[k.replace("_minutes", "_max_minutes")]);
+function parseRange(v) {  // → { lo, hi } in minutes (hi 0 when it's one time), { lo: 0 } for empty, null for "that isn't a time"
+  const s = String(v ?? "").trim().toLowerCase();
+  const halves = /^\d+:\d{1,2}$/.test(s) ? [s] : s.split(/\s*(?:-|–|—|~|〜)\s*/);
+  if (halves.length === 1) { const m = parseDur(s); return m === null ? null : { lo: m, hi: 0 }; }
+  if (halves.length !== 2 || !halves[0] || !halves[1]) return null;
+  let [a, b] = halves;
+  const unit = b.match(/[a-zá-ú]+/);
+  if (!/[a-zá-ú:]/.test(a) && unit) a = `${a} ${unit[0]}`;
+  const lo = parseDur(a), hi = parseDur(b);
+  if (!lo || !hi) return null;
+  return { lo: Math.min(lo, hi), hi: Math.max(lo, hi) > Math.min(lo, hi) ? Math.max(lo, hi) : 0 };
+}
+function timesText(r) { return [["prep_minutes", "Prep"], ["total_minutes", "Ready in"]].filter(([k]) => r[k]).map(([k, l]) => `${l} ${durR(r, k)}`).join(" · "); }
 function editable(r) {
   return {
     name: r.name || "", servings: r.servings ?? 1, yield_unit: r.yield_unit || "serving", tags: [...(r.tags || [])],
@@ -854,9 +880,9 @@ function editable(r) {
     // each step remembers its saved position (o), so photos stay with their step when steps move
     steps: (() => { const titles = stepTitles(r); return withHeads((r.steps || []).map((x, i) => [x, i]), (p) => titles[p[1]])
       .map((p) => (p.h !== undefined ? p : typeof p[0] === "string" ? { t: p[0], o: r.id ? p[1] : null } : { t: p[0].t, o: p[0].o ?? null })); })(),
-    photos: (r.photos || []).map((p) => ({ ...p })),
+    photos: (r.photos || []).map((p) => ({ ...p })), icon: r.icon || "",
     notes: r.notes || "", source: r.source || "",
-    prep_minutes: dur(r.prep_minutes), total_minutes: dur(r.total_minutes),
+    prep_minutes: durR(r, "prep_minutes"), total_minutes: durR(r, "total_minutes"),
     headnote: r.headnote || "", editor_notes: r.editor_notes || "", status: r.status || "draft",
   };
 }
@@ -901,14 +927,22 @@ function renderEditor() {
       ${isNew ? `<a class="btn" href="#/" id="discard">Discard</a><button class="btn primary" id="saveNew">${ic("check", "s")} Save recipe</button>`
               : `<button class="btn primary" id="doneBtn">${ic("check", "s")} Done</button>`}
     </div>
-    <input class="r-title-in" id="eName" placeholder="Recipe name" value="${esc(d.name)}" aria-label="Recipe name">
+    <div class="name-row"><button class="icon-btn" id="eIcon" title="Change the icon" aria-label="Change the icon" aria-expanded="false">${editTile(d)}</button>
+      <input class="r-title-in" id="eName" placeholder="Recipe name" value="${esc(d.name)}" aria-label="Recipe name"></div>
+    <div class="icon-pick" id="iconPick" hidden>
+      <div class="ip-head"><b>Icon</b><span>An emoji or a picture of yours. Without one, lists show the dish photo or the first letter.</span></div>
+      <div class="ip-emojis">${FOOD_EMOJI.map((x) => `<button data-e="${x}" class="${d.icon === x ? "on" : ""}">${x}</button>`).join("")}</div>
+      <div class="ip-acts"><label class="field"><span>Another emoji</span><input class="in" id="ipOther" maxlength="16" style="width:90px" placeholder="🙂"></label>
+        <button class="btn small" id="ipUpload">${ic("camera", "s")} Use a picture…</button>
+        <button class="btn small ghost" id="ipNone">${ic("x", "s")} No icon</button></div>
+    </div>
     ${e.book ? `<label class="field" style="margin-bottom:12px"><span>Headnote · the short introduction printed above the recipe</span><textarea class="in headnote-in" id="eHead" rows="2" placeholder="Why this recipe matters, when to make it, what makes it work…">${esc(d.headnote)}</textarea></label>
       <div class="fields"><div class="field"><span>Status</span><span class="seg" id="eStatus">${["draft", "edited", "ready"].map((x) => `<button data-s="${x}" class="st-${x} ${d.status === x ? "on" : ""}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</span></div></div>` : ""}
     <div class="fields">
       <label class="field"><span>Makes</span><input class="in" id="eServ" inputmode="decimal" style="width:80px" value="${esc(num(d.servings))}"></label>
       <label class="field"><span>of</span><input class="in" id="eYield" list="yields" style="width:130px" value="${esc(d.yield_unit)}" placeholder="servings"></label>
-      <label class="field time-f" title="Hands-on time: measuring, chopping, kneading"><span>Prep <i class="opt">optional</i></span><input class="in" id="ePrep" style="width:110px" value="${esc(d.prep_minutes || "")}" placeholder="20 min"><em class="tnote" id="ePrepN"></em></label>
-      <label class="field time-f" title="From starting to eating, waiting included: rising, resting, baking"><span>Ready in <i class="opt">optional</i></span><input class="in" id="eTotal" style="width:110px" value="${esc(d.total_minutes || "")}" placeholder="1 h 30"><em class="tnote" id="eTotalN"></em></label>
+      <label class="field time-f" title="Hands-on time: measuring, chopping, kneading"><span>Prep <i class="opt">optional</i></span><input class="in" id="ePrep" style="width:110px" value="${esc(d.prep_minutes || "")}" placeholder="20-30 min"><em class="tnote" id="ePrepN"></em></label>
+      <label class="field time-f" title="From starting to eating, waiting included: rising, resting, baking"><span>Ready in <i class="opt">optional</i></span><input class="in" id="eTotal" style="width:110px" value="${esc(d.total_minutes || "")}" placeholder="1-2 h"><em class="tnote" id="eTotalN"></em></label>
       <div class="field" style="flex:1"><span>Tags</span><div class="tagsin" id="eTags">${d.tags.map((t, i) => `<span class="chip">${esc(t)}<button data-i="${i}" aria-label="Remove ${esc(t)}">${ic("x", "s")}</button></span>`).join("")}<input id="eTagIn" placeholder="${d.tags.length ? "" : "bread, quick, vegetarian…"}" list="taglist"></div></div>
     </div>
     <datalist id="yields">${["serving", "loaf", "cookie", "muffin", "pizza", "cake", "batch", "jar", "piece"].map((y) => `<option value="${y}">`).join("")}</datalist>
@@ -933,18 +967,19 @@ function renderEditor() {
   renderIngRows();
   renderStepRows();
   const bind = (id, key, conv = (x) => x) => ($(id).oninput = (ev) => { d[key] = conv(ev.target.value); changed(); });
+  bindIconPicker(d);
   bind("#eName", "name"); bind("#eServ", "servings"); bind("#eYield", "yield_unit"); bind("#eNotes", "notes"); bind("#eSource", "source");
   // times: say how it was read ("= 1 h 30 min") or that it wasn't, as they type
   [["#ePrep", "prep_minutes"], ["#eTotal", "total_minutes"]].forEach(([id, key]) => {
     const inp = $(id), note = $(id + "N");
     const show = () => {
-      const m = parseDur(inp.value), typed = inp.value.trim();
-      inp.classList.toggle("bad", m === null);
-      note.textContent = m === null ? "try “45 min” or “1 h 30”" : m && typed !== dur(m) ? `= ${dur(m)}` : "";
-      note.classList.toggle("bad", m === null);
+      const t = parseRange(inp.value), m = t && t.lo, typed = inp.value.trim(), read = t ? durRange(t.lo, t.hi) : "";
+      inp.classList.toggle("bad", t === null);
+      note.textContent = t === null ? "try “45 min”, “1 h 30” or “20-30 min”" : m && typed !== read ? `= ${read}` : "";
+      note.classList.toggle("bad", t === null);
     };
     inp.oninput = () => { d[key] = inp.value; show(); changed(); };
-    inp.onblur = () => { const m = parseDur(inp.value); if (m) { inp.value = d[key] = dur(m); show(); } };
+    inp.onblur = () => { const t = parseRange(inp.value); if (t && t.lo) { inp.value = d[key] = durRange(t.lo, t.hi); show(); } };
     show();
   });
   autosize($("#eNotes"));
@@ -1127,6 +1162,47 @@ function dragRow(row, box, arr, rerender) {
   };
 }
 
+const FOOD_EMOJI = ["🍗", "🍖", "🥩", "🍔", "🌮", "🌯", "🥙", "🍕", "🍝", "🍜", "🍲", "🥘", "🍛", "🍣", "🍤", "🐟", "🦐", "🥗", "🥪", "🍳",
+  "🥚", "🥞", "🧇", "🥓", "🥐", "🍞", "🥖", "🫓", "🧀", "🍚", "🫘", "🌽", "🥔", "🥕", "🍅", "🥑", "🥦", "🧅", "🧄", "🌶️",
+  "🍎", "🍌", "🍓", "🍋", "🥥", "🍰", "🎂", "🧁", "🥧", "🍪", "🍩", "🍫", "🍮", "🍨", "☕", "🍵", "🥤", "🍹", "🥛", "🍯"];
+// the icon the lists will show: its own, else the dish photo, else the letter
+function editTile(d) {
+  const dish = (d.photos || []).find((p) => p.step === null || p.step === undefined);
+  return tile(d.name || "?", true, dish ? `${dish.id}.${dish.ext || "jpg"}` : null, d.icon || null);
+}
+function bindIconPicker(d) {
+  const btn = $("#eIcon"), pick = $("#iconPick");
+  const set = (icon) => {
+    d.icon = icon; changed();
+    btn.innerHTML = editTile(d);
+    pick.querySelectorAll(".ip-emojis button").forEach((b) => b.classList.toggle("on", b.dataset.e === icon));
+  };
+  btn.onclick = () => { pick.hidden = !pick.hidden; btn.setAttribute("aria-expanded", String(!pick.hidden)); };
+  pick.querySelectorAll(".ip-emojis button").forEach((b) => (b.onclick = () => set(b.dataset.e)));
+  const other = $("#ipOther");
+  other.onchange = other.onkeydown = (ev) => { if ((ev.type === "change" || ev.key === "Enter") && other.value.trim()) { set(other.value.trim()); other.value = ""; } };
+  $("#ipNone").onclick = () => set("");
+  $("#ipUpload").onclick = () => {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "image/*";
+    inp.onchange = async () => {
+      const f = inp.files[0];
+      if (!f) return;
+      const busy = toast("Adding the picture…", { ms: 60000 });
+      try {
+        const res = await fetch("/api/icon", { method: "POST", body: f, headers: { "Content-Type": f.type || "application/octet-stream" } });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || "Couldn't add it");
+        set(j.icon);
+      } catch (e) { toast(e.message, { bad: true, ms: 9000 }); }
+      busy();
+    };
+    inp.click();
+  };
+  // the name gives the letter: keep the button in step while typing
+  $("#eName").addEventListener("input", () => { if (!d.icon) btn.innerHTML = editTile(d); });
+}
+
 function payload() {
   const d = S.edit.data;
   const steps = d.steps.filter((x) => x.h === undefined && x.t.trim());
@@ -1137,7 +1213,8 @@ function payload() {
     return { ...p, step: at < 0 ? null : at };
   });
   const sent = d.steps.filter((x) => x.h !== undefined || x.t.trim()).map((x) => (x.h !== undefined ? { section: x.h } : x.t));
-  const mins = (v) => { const m = parseDur(v); return m === null ? v : m; };
+  // one time goes as minutes, a range as "20-30" (the server splits it); anything else as typed, to be refused
+  const mins = (v) => { const t = parseRange(v); return t === null ? v : t.hi ? `${t.lo}-${t.hi}` : t.lo; };
   return { ...d, steps: sent, photos, _sent: steps, prep_minutes: mins(d.prep_minutes), total_minutes: mins(d.total_minutes),
     servings: d.servings, ingredients: d.ingredients.map((g) => (g.h !== undefined ? { section: g.h } : { ...g, amount: g.amount === "" ? "" : (parseAmount(g.amount) ?? g.amount) })) };
 }
@@ -1257,7 +1334,7 @@ function renderCook() {
         <div class="s">${finished ? "All steps done" : `Step ${idx + 1} of ${n}`} · ${esc(makes(c.servings, c.yield_unit))}${scaled ? ` (×${num(c.scale.factor)})` : ""}</div>
         <div class="progress"><i style="width:${n ? (done / n) * 100 : 0}%"></i></div></div>
       <span class="seg" id="cUnits">${UNIT_SYSTEMS.map(([k, l]) => `<button data-u="${k}" class="${unitsMode() === k ? "on" : ""}">${l}</button>`).join("")}</span>
-      <button class="btn" id="cAsk" title="Ask Claude (A)">${ic("spark", "s")}<span>Ask Claude</span></button>
+      ${S.data && S.data.claude ? `<button class="btn" id="cAsk" title="Ask Claude (A)">${ic("spark", "s")}<span>Ask Claude</span></button>` : ""}
       <button class="iconbtn" id="cMore" title="More">${ic("more")}</button>
     </div>
     <div class="cook-tabs"><span class="seg"><button id="tStep" class="on">Step</button><button id="tIngs">Ingredients · ${checked.size}/${c.ingredients.length}</button></span></div>
@@ -1279,7 +1356,7 @@ function renderCook() {
                  : `<button class="btn big herb" id="cNext">${ic("check")} ${idx === n - 1 ? "Last step done" : "Done · next"} <kbd style="border-color:rgba(255,255,255,.5)">Space</kbd></button>`}
     </div>`;
   $("#cClose").onclick = closeCook;
-  $("#cAsk").onclick = () => toggleChat(true);
+  if ($("#cAsk")) $("#cAsk").onclick = () => toggleChat(true);
   $$("#cUnits button").forEach((b) => (b.onclick = () => setUnits(b.dataset.u)));
   $("#cMore").onclick = (e) => popover(e.currentTarget, [
     { icon: "undo", label: "Start over", run: async () => { for (let i = 0; i < n; i++) if (c.steps[i].done) await cookPost({ step: i, done: false }); S.cookIdx = 0; await reloadCook(); } },
@@ -1366,13 +1443,15 @@ function saveTimers() { store.set("cb-timers", timers); }
 function bindTimerChips(root, recipeName) {
   $$(".tchip", root).forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
-    startTimer(Number(b.dataset.sec), b.dataset.label, recipeName);
+    startTimer(Number(b.dataset.sec), b.dataset.label, recipeName, Number(b.dataset.max) || 0);
   }));
 }
-function startTimer(sec, label, sub) {
+// a range ("35-40 min") rings at the short end to check it, and can keep going to the long end
+function startTimer(sec, label, sub, max = 0) {
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* no audio */ }
   if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
-  timers.push({ id: Date.now() + Math.random(), label, sub, total: sec, end: Date.now() + sec * 1000, paused: null, ringing: false });
+  if (max > sec && timerPrefs().start === "max") { sec = max; max = 0; }   // Settings: start at the long end
+  timers.push({ id: Date.now() + Math.random(), label, sub, total: sec, max: max > sec ? max : 0, end: Date.now() + sec * 1000, paused: null, ringing: false });
   saveTimers();
   renderTimers();
   toast(`Timer started · ${label}`);
@@ -1382,16 +1461,25 @@ function fmtClock(ms) {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
 }
-function beep() {
+// timer settings (Settings → Timers), kept in this browser
+const TIMER_DEFAULTS = { start: "min", tone: "chime", more: true };
+const timerPrefs = () => ({ ...TIMER_DEFAULTS, ...store.get("cb-timer", {}) });
+const TONES = [["chime", "Sound 1"], ["bell", "Sound 2"]];
+function beep(tone = timerPrefs().tone) {
   if (!audio) return;
   const t0 = audio.currentTime;
-  [0, 0.22, 0.44].forEach((d) => {
+  // chime: three quick rising notes · bell: a slower ding-dong that rings on
+  const notes = tone === "bell" ? [[0, 659, 0.9, "triangle"], [0.45, 523, 1.1, "triangle"]]
+    : [[0, 880, 0.18, "sine"], [0.22, 946, 0.18, "sine"], [0.44, 1012, 0.18, "sine"]];
+  notes.forEach(([d, f, len, type]) => {
     const o = audio.createOscillator(), g = audio.createGain();
-    o.type = "sine"; o.frequency.value = 880 + d * 300;
-    g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.18);
-    o.connect(g).connect(audio.destination); o.start(t0 + d); o.stop(t0 + d + 0.2);
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + len);
+    o.connect(g).connect(audio.destination); o.start(t0 + d); o.stop(t0 + d + len + 0.02);
   });
 }
+// seconds left from what a range timer has run (extra time included) to its long end
+const toMax = (t) => (t.max && !t.extended ? Math.max(0, t.max - (t.ran ?? t.total)) : 0);
 function renderTimers() {
   const box = $("#timers");
   const now = Date.now();
@@ -1401,12 +1489,13 @@ function renderTimers() {
       t.ringing = true; saveTimers();
       try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 300]); } catch { /* */ }
       if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
-        try { new Notification(`${t.label} — time's up`, { body: t.sub || "Cookbook timer", icon: "/static/icon.svg" }); } catch { /* */ }
+        try { new Notification(toMax(t) ? `${t.label} — check it` : `${t.label} — time's up`, { body: t.sub || "Cookbook timer", icon: "/static/icon.svg" }); } catch { /* */ }
       }
     }
-    anyRing ||= t.ringing;
+    anyRing ||= t.ringing && !t.adding;   // quiet while you choose how much to add
   }
-  const sig = timers.map((t) => `${t.id}:${t.ringing}:${t.paused != null}`).join("|");
+  const sig = timers.map((t) => `${t.id}:${t.ringing}:${t.paused != null}:${!!t.adding}`).join("|");
+  const offerMore = timerPrefs().more;
   if (sig === box.dataset.sig) {
     for (const t of timers) {
       const el = box.querySelector(`[data-id="${t.id}"] .clock`);
@@ -1416,15 +1505,29 @@ function renderTimers() {
   box.dataset.sig = sig;
   box.innerHTML = timers.map((t) => {
     const left = t.paused != null ? t.paused : t.end - now;
-    return `<div class="timer ${t.ringing ? "ring" : ""} ${t.paused != null ? "paused" : ""}" data-id="${t.id}">
+    const more = t.ringing ? toMax(t) : 0;   // seconds to the long end
+    return `<div class="timer ${t.ringing ? "ringing" : ""} ${more ? "check" : ""} ${t.adding ? "adding" : ""} ${t.paused != null ? "paused" : ""}" data-id="${t.id}">
       ${ic(t.ringing ? "flame" : "timer")}
-      <div class="grow"><div class="clock">${t.ringing ? "Time's up" : fmtClock(left)}</div><div class="lb">${esc(t.label)}${t.sub ? " · " + esc(t.sub) : ""}</div></div>
+      <div class="grow"><div class="clock">${t.ringing ? (more ? "Check it" : "Time's up") : fmtClock(left)}</div><div class="lb">${esc(t.label)}${t.sub ? " · " + esc(t.sub) : ""}</div></div>
+      ${t.adding ? `<span class="tadd">${[1, 5, 10].map((m) => `<button class="tm" data-add="${m}">+${m} min</button>`).join("")}<input class="tin" inputmode="numeric" placeholder="min" aria-label="Minutes to add"><button class="tok" title="Add">${ic("check", "s")}</button></span>`
+        : `${more ? `<button class="tm" title="Keep going to the long end">+${more < 60 ? `${more} s` : `${Math.round(more / 60)} min`}</button>` : ""}
+      ${t.ringing && offerMore ? `<button class="tplus" title="Add more time">${ic("plus", "s")}</button>` : ""}`}
       ${t.ringing ? "" : `<button class="tp" title="${t.paused != null ? "Resume" : "Pause"}">${ic(t.paused != null ? "play" : "pause", "s")}</button>`}
       <button class="tx" title="${t.ringing ? "Stop" : "Cancel"}">${ic(t.ringing ? "check" : "x", "s")}</button></div>`;
   }).join("");
   $$(".timer", box).forEach((el) => {
     const t = timers.find((x) => String(x.id) === el.dataset.id);
-    $(".tx", el).onclick = () => { timers = timers.filter((x) => x !== t); saveTimers(); renderTimers(); };
+    $(".tx", el).onclick = () => { if (t.adding) { t.adding = false; renderTimers(); return; } timers = timers.filter((x) => x !== t); saveTimers(); renderTimers(); };
+    const addTime = (sec) => { if (!(sec > 0)) return; t.ran = (t.ran ?? t.total) + sec; t.end = Date.now() + sec * 1000; t.total = sec; t.ringing = false; t.adding = false; saveTimers(); renderTimers(); };
+    const tm = $(".tm:not([data-add])", el);
+    if (tm) tm.onclick = () => addTime(toMax(t));
+    $$("[data-add]", el).forEach((b) => (b.onclick = () => addTime(Number(b.dataset.add) * 60)));
+    const plus = $(".tplus", el);
+    if (plus) plus.onclick = () => { t.adding = true; renderTimers(); setTimeout(() => { const i = $(`[data-id="${t.id}"] .tin`); if (i) i.focus(); }); };
+    const tin = $(".tin", el), tok = $(".tok", el);
+    const own = () => addTime(Math.round(parseFloat(String(tin.value).replace(",", ".")) * 60));
+    if (tok) tok.onclick = own;
+    if (tin) tin.onkeydown = (e) => { if (e.key === "Enter") own(); if (e.key === "Escape") { t.adding = false; renderTimers(); } };
     const tp = $(".tp", el);
     if (tp) tp.onclick = () => { if (t.paused != null) { t.end = Date.now() + t.paused; t.paused = null; } else { t.paused = t.end - Date.now(); } saveTimers(); renderTimers(); };
   });
@@ -1707,7 +1810,7 @@ function renderBook() {
           <button class="iconbtn ch-del" title="Delete chapter">${ic("trash", "s")}</button></div>
         <div class="ch-rows">${ch.recipes.map((r, ri) => `
           <div class="brow" draggable="true" data-ci="${ci}" data-ri="${ri}" data-id="${esc(r.id)}">
-            <span class="grip">${ic("grip", "s")}</span>${tile(r.name, false, r.cover)}
+            <span class="grip">${ic("grip", "s")}</span>${tile(r.name, false, r.cover, r.icon)}
             <a class="grow" href="${bookRecipeHash(b.id, r.id)}"><div class="rname">${esc(r.name)}</div>
               <div class="rmeta">${r.headnote ? "" : '<span class="warn">no headnote</span> · '}${r.n_ingredients} ingredients · ${r.n_steps} steps${r.origin_changed ? ' · <span class="warn">family recipe changed</span>' : ""}</div></a>
             <button class="pill st-${r.status}" data-id="${esc(r.id)}" title="Click to change">${STATUS_LABEL[r.status] || r.status}</button>
@@ -1821,7 +1924,7 @@ function openAddRecipesToBook(ci) {
   const all = S.data.recipes.filter((r) => !inBook.has(r.id));
   const chosen = new Set();
   const list = (q = "") => all.filter((r) => !q || r.search.includes(q.toLowerCase())).map((r) => `
-    <label class="pickrow">${tile(r.name, false, r.cover)}<div class="grow"><div class="rname">${esc(r.name)}</div><div class="rmeta">${esc(r.tags.join(", "))}</div></div>
+    <label class="pickrow">${tile(r.name, false, r.cover, r.icon)}<div class="grow"><div class="rname">${esc(r.name)}</div><div class="rmeta">${esc(r.tags.join(", "))}</div></div>
     <input type="checkbox" data-id="${esc(r.id)}" ${chosen.has(r.id) ? "checked" : ""}></label>`).join("") || `<p class="hint">${all.length ? "Nothing matches." : "Every recipe is already in this book."}</p>`;
   openDialog(`<div class="dlg-h"><h2>Add recipes</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
     <div class="dlg-b"><div class="fields"><label class="field" style="flex:1"><span>To the chapter</span><select class="in" id="arCh">${b.chapters.map((c, i) => `<option value="${i}" ${i === ci ? "selected" : ""}>${esc(c.title)}</option>`).join("")}</select></label></div>
@@ -1903,7 +2006,7 @@ function openExport({ book, ids }) {
   // the ones already chosen (opened from a recipe) come first, so they are in sight
   const order = [...S.data.recipes.filter((r) => chosen.has(r.id)), ...S.data.recipes.filter((r) => !chosen.has(r.id))];
   const list = (qs = "") => order.filter((r) => !qs || r.search.includes(qs.toLowerCase())).map((r) => `
-    <label class="pickrow">${tile(r.name, false, r.cover)}<div class="grow"><div class="rname">${esc(r.name)}</div><div class="rmeta">${esc(r.tags.join(", "))}</div></div>
+    <label class="pickrow">${tile(r.name, false, r.cover, r.icon)}<div class="grow"><div class="rname">${esc(r.name)}</div><div class="rmeta">${esc(r.tags.join(", "))}</div></div>
     <input type="checkbox" data-id="${esc(r.id)}" ${chosen.has(r.id) ? "checked" : ""}></label>`).join("") || `<p class="hint">Nothing matches.</p>`;
   const page = store.get("cb-print-page", "A5");
   openDialog(`<div class="dlg-h"><h2>${book ? `Export “${esc(book.title)}”` : ids && ids.length === 1 ? "Print or share this recipe" : "Print, export or share recipes"}</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
@@ -2014,6 +2117,13 @@ function openSettings() {
         <span class="seg" id="stUnits">${UNIT_SYSTEMS.map(([k, l]) => `<button data-u="${k}" class="${s.units === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
       <div class="setrow"><div class="grow"><div class="t">Look</div></div>
         <span class="seg" id="stTheme">${[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button data-t="${k}" class="${theme === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
+      <div class="setrow"><div class="grow"><div class="t">Timers with a range</div><div class="s">Choose whether they start with the shorter or the longer time. With the shorter, when it rings you can add what's left up to the longer.</div></div>
+        <span class="seg" id="stTStart">${[["min", "Shortest"], ["max", "Longest"]].map(([k, l]) => `<button data-v="${k}" class="${timerPrefs().start === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
+      <div class="setrow"><div class="grow"><div class="t">Alarm sound</div><div class="s">What a timer plays when it's done</div></div>
+        <span class="seg" id="stTone">${TONES.map(([k, l]) => `<button data-v="${k}" class="${timerPrefs().tone === k ? "on" : ""}">${l}</button>`).join("")}</span>
+        <button class="btn small" id="stToneTry" title="Play it">${ic("play", "s")} Try</button></div>
+      <div class="setrow"><div class="grow"><div class="t">More time when a timer ends</div><div class="s">A + button on the timer: add 1, 5, 10 minutes or your own</div></div>
+        <span class="toggle ${timerPrefs().more ? "on" : ""}" id="stTMore" role="switch" aria-checked="${timerPrefs().more}" tabindex="0"><i></i></span></div>
       <div class="setrow"><div class="grow"><div class="t">Examples</div><div class="s" id="stExS">${d.examples_here
         ? `${d.examples_here} example${d.examples_here === 1 ? " is" : "s are"} in your cookbook (recipes and a demo book). Remove them to keep only your own; examples you've changed stay.`
         : `${d.examples} staple recipes and a demo book, for trying things out`}</div></div>
@@ -2026,6 +2136,13 @@ function openSettings() {
     $("#stModel").onchange = async (e) => { await save({ model: e.target.value }, "Claude model changed"); renderChat(); };
     $$("#stUnits button").forEach((b) => (b.onclick = () => { $$("#stUnits button").forEach((x) => x.classList.toggle("on", x === b)); setUnits(b.dataset.u); }));
     $$("#stTheme button").forEach((b) => (b.onclick = () => { $$("#stTheme button").forEach((x) => x.classList.toggle("on", x === b)); setTheme(b.dataset.t); }));
+    const setTP = (k, v) => { store.set("cb-timer", { ...timerPrefs(), [k]: v }); renderTimers(); };
+    $$("#stTStart button").forEach((b) => (b.onclick = () => { $$("#stTStart button").forEach((x) => x.classList.toggle("on", x === b)); setTP("start", b.dataset.v); }));
+    const tryTone = () => { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* no audio */ } beep(); };
+    $$("#stTone button").forEach((b) => (b.onclick = () => { $$("#stTone button").forEach((x) => x.classList.toggle("on", x === b)); setTP("tone", b.dataset.v); tryTone(); }));
+    $("#stToneTry").onclick = tryTone;
+    const tm = $("#stTMore");
+    tm.onclick = tm.onkeydown = (e) => { if (e.type === "keydown" && e.key !== " " && e.key !== "Enter") return; e.preventDefault(); const on = !timerPrefs().more; setTP("more", on); tm.classList.toggle("on", on); tm.setAttribute("aria-checked", on); };
     const st = $("#stStarters");
     if (st) st.onclick = async () => { try { const r = await api("/api/starters", { body: {} }); toast(r.added || r.books ? `Added ${r.added} recipes${r.books ? " and the demo book" : ""}` : "You already have all of them"); dlg.close(); await refresh(); } catch (e) { fail(e); } };
     const rm = $("#stExRemove");

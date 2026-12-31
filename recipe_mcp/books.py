@@ -216,6 +216,8 @@ class BookStore:
         if "status" in patch and patch["status"] not in STATUSES:
             raise ValueError(f"status must be one of {', '.join(STATUSES)}")
         r.update(patch)
+        if not r.get("icon"):
+            r.pop("icon", None)
         if not r.get("step_sections"):
             r.pop("step_sections", None)
         if r.get("photos"):
@@ -236,7 +238,7 @@ class BookStore:
             r["step_sections"] = src["step_sections"]
         else:
             r.pop("step_sections", None)
-        for f in times.FIELDS:
+        for f in times.FIELDS + tuple(times.MAX_OF.values()):
             if src.get(f):
                 r[f] = src[f]
             else:

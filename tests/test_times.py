@@ -171,3 +171,84 @@ def test_page_asks_for_the_current_script(tmp_path, monkeypatch):
     page = c.get("/").text
     assert "app.js?v=1\"" not in page and f"app.js?v={appmod.VERSION}-" in page
     assert f"app.css?v={appmod.VERSION}-" in page
+
+
+# -- ranges: "20-30 min" keeps 20 in prep_minutes and 30 in prep_max_minutes
+@pytest.mark.parametrize("text,lo,hi,shown", [
+    ("20-30 min", 20, 30, "20–30 min"),
+    ("1-2 h", 60, 120, "1–2 h"),
+    ("45 min - 1 h", 45, 60, "45 min – 1 h"),
+    ("1 h 30 – 2 h", 90, 120, "1 h 30 min – 2 h"),
+    ("30-20", 20, 30, "20–30 min"),
+    ("30-30 min", 30, None, "30 min"),
+    ("2-3 días", 2880, 4320, "2–3 days"),
+    ("1:30", 90, None, "1 h 30 min"),
+])
+def test_time_range(text, lo, hi, shown):
+    assert times.time_range(text) == (lo, hi)
+    assert times.range_text(lo, hi) == shown
+
+
+def test_time_range_typo():
+    with pytest.raises(ValueError):
+        times.time_range("20-abc")
+
+
+def test_range_saved_and_dropped(store):
+    r = store.save("Stew", ING, prep_minutes="20-30 min", total_minutes="1-2 h")
+    assert (r["prep_minutes"], r["prep_max_minutes"]) == (20, 30)
+    assert (r["total_minutes"], r["total_max_minutes"]) == (60, 120)
+    assert times.summary(r) == "Prep 20–30 min · Ready in 1–2 h"
+    r = store.update(r["id"], {"prep_minutes": 15})      # one time again: the range goes
+    assert r["prep_minutes"] == 15 and "prep_max_minutes" not in r
+    assert r["total_max_minutes"] == 120
+    assert display.recipe_view(r)["times"]["total_minutes"]["text"] == "1–2 h"
+
+
+# -- step timers: ranges in English, Spanish and Japanese
+@pytest.mark.parametrize("text,label,sec,mx", [
+    ("Bulk ferment 4-6 h", "4-6 h", 4 * 3600, 6 * 3600),
+    ("Rest 4 to 6 hours", "4 to 6 hours", 4 * 3600, 6 * 3600),
+    ("Hornear 20 a 30 minutos", "20 a 30 minutos", 1200, 1800),
+    ("Dejar reposar 1 o 2 horas", "1 o 2 horas", 3600, 7200),
+    ("Bake 45 min - 1 h", "45 min - 1 h", 2700, 3600),
+    ("20〜30分焼く", "20〜30分", 1200, 1800),
+    ("Hornear durante 35 - 40 minutos a 180°C", "35 - 40 minutos", 2100, 2400),
+    ("cocinar 5 minutos", "5 minutos", 300, None),
+])
+def test_step_timer_ranges(text, label, sec, mx):
+    (t,) = display.timers(text)
+    assert (t["label"], t["seconds"], t["max_seconds"]) == (label, sec, mx)
+
+
+def test_step_timer_ignores_non_times():
+    assert display.timers("Heat to 180 °C for 2 m") == []
+
+
+# -- one timer for a time in parts or in words
+@pytest.mark.parametrize("text,label,sec,mx", [
+    ("Cocinar 1 hora y 30 minutos", "1 hora y 30 minutos", 5400, None),
+    ("Bake 1 h 30 min", "1 h 30 min", 5400, None),
+    ("1h30 en el horno", "1h30", 5400, None),
+    ("1時間30分煮る", "1時間30分", 5400, None),
+    ("Hornear 2 horas y media", "2 horas y media", 9000, None),
+    ("Reposar media hora", "media hora", 1800, None),
+    ("Rest half an hour", "half an hour", 1800, None),
+    ("Cocinar una hora", "una hora", 3600, None),
+    ("dos a tres horas", "dos a tres horas", 7200, 10800),
+    ("Hornear 1 h 30 - 2 h", "1 h 30 - 2 h", 5400, 7200),
+])
+def test_step_timer_compound_and_words(text, label, sec, mx):
+    (t,) = display.timers(text)
+    assert (t["label"], t["seconds"], t["max_seconds"]) == (label, sec, mx)
+
+
+@pytest.mark.parametrize("text,labels", [
+    ("2 horas y 3 huevos", ["2 horas"]),
+    ("Añadir una taza de agua", []),
+    ("Luego de un rato", []),
+    ("Hornear 2 horas a 180°C", ["2 horas"]),
+    ("Bulk ferment 4-6 h, rest 30 min", ["4-6 h", "30 min"]),
+])
+def test_step_timer_leaves_the_rest(text, labels):
+    assert [t["label"] for t in display.timers(text)] == labels
