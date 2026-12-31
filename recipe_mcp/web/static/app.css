@@ -804,3 +804,19 @@ body.lb-open { overflow: hidden; }
   .fmt-pdf > div { flex: 1 1 calc(100% - 58px); min-width: 0; }
   .fmt-pdf #exPdf { margin-left: 58px; flex: 1; }
 }
+
+/* a recipe's own icon: an emoji, and the picker in the editor */
+.tile.emoji { font-size: 22px; line-height: 1; }
+.tile.emoji.big { font-size: 32px; }
+.name-row { display: flex; align-items: center; gap: 14px; }
+.name-row .r-title-in { flex: 1; min-width: 0; }
+.icon-btn { border: 0; padding: 0; background: none; cursor: pointer; border-radius: 16px; position: relative; flex: none; }
+.icon-btn:hover .tile, .icon-btn[aria-expanded="true"] .tile { outline: 2px solid var(--saffron); outline-offset: 2px; }
+.icon-pick { background: var(--paper-2); border-radius: 14px; padding: 14px; margin: 6px 0 16px; }
+.icon-pick .ip-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 10px; }
+.icon-pick .ip-head span { font-size: 13px; opacity: .75; }
+.ip-emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; }
+.ip-emojis button { font-size: 22px; height: 40px; border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
+.ip-emojis button:hover { background: rgba(0, 0, 0, .06); }
+.ip-emojis button.on { background: var(--card); outline: 2px solid var(--saffron); }
+.ip-acts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 12px; }

@@ -92,6 +92,7 @@ class RecipeStore:
             "source": source,
             **times.clean({"prep_minutes": prep_minutes, "total_minutes": total_minutes,
                            "prep_max_minutes": prep_max_minutes, "total_max_minutes": total_max_minutes}),
+            **({"icon": existing["icon"]} if existing and existing.get("icon") else {}),
             "created_at": existing["created_at"] if existing else _now(),
             "updated_at": _now(),
         }

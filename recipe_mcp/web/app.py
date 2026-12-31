@@ -334,7 +334,7 @@ class Kitchen:
                         "servings": r.get("servings", 1), "yield_unit": r.get("yield_unit", "serving"),
                         "tags": r.get("tags", []), "n_ingredients": len(r.get("ingredients", [])),
                         "n_steps": len(r.get("steps", [])), "updated_at": r.get("updated_at", ""),
-                        "cover": _cover(r), **times_mod.of(r),
+                        "cover": _cover(r), "icon": r.get("icon") or None, **times_mod.of(r),
                         "search": " ".join([r.get("name", ""), " ".join(r.get("tags", [])),
                                             " ".join(i.get("name", "") for i in r.get("ingredients", [])),
                                             r.get("notes", "")]).lower()})
@@ -482,6 +482,12 @@ def clean_recipe(body: dict, existing: dict | None = None) -> dict:
             out.append(t)
     r["tags"] = out
     r["photos"] = photos_mod.clean(body.get("photos", r.get("photos")), len(r["steps"]))
+    if "icon" in body:  # an emoji or "photo:<file>"; empty goes back to the dish photo or the letter
+        icon = photos_mod.clean_icon(body["icon"])
+        if icon:
+            r["icon"] = icon
+        else:
+            r.pop("icon", None)
     return r
 
 
@@ -644,6 +650,17 @@ async def photo_add(request: Request):
     saved = save(r)
     return JSONResponse({"photo": new, "photos": saved["photos"], "updated_at": saved["updated_at"],
                          "undo": k.remember_undo(before)})
+
+
+async def icon_add(request: Request):
+    """Raw image body: stored with the photos; answers the icon value to save on the recipe."""
+    k = kitchen()
+    data = await request.body()
+    try:
+        entry = await asyncio.to_thread(k.photos.add, data)
+    except (ValueError, RuntimeError) as e:
+        return err(str(e))
+    return JSONResponse({"icon": "photo:" + photos_mod.file_name(entry)})
 
 
 async def photo_edit(request: Request):
@@ -873,7 +890,7 @@ def _book_payload(k: Kitchen, bid: str) -> dict:
                          "headnote": bool(r.get("headnote")), "origin": r.get("origin"),
                          "origin_changed": k.books.origin_changed(bid, rid),
                          "n_ingredients": len(r.get("ingredients", [])), "n_steps": len(r.get("steps", [])),
-                         "cover": _cover(r)})
+                         "cover": _cover(r), "icon": r.get("icon") or None})
         ch["recipes"] = rows
     return b
 
@@ -1401,6 +1418,7 @@ def create_app() -> Starlette:
         Route("/api/books/{bid}/recipes/{rid}/photos", photo_add, methods=["POST"]),
         Route("/api/books/{bid}/recipes/{rid}/photos/{pid}", photo_edit, methods=["PUT", "DELETE"]),
         Route("/photos/{name}", photo_file),
+        Route("/api/icon", icon_add, methods=["POST"]),
         Route("/api/undo/{token}", undo, methods=["POST"]),
         Route("/api/starters", starters, methods=["POST"]),
         Route("/api/examples/remove", examples_remove, methods=["POST"]),

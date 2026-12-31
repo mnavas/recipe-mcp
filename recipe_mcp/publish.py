@@ -109,6 +109,9 @@ def _photo_files(recipe_list) -> list[str]:
             n = photos_mod.file_name(ph)
             if n not in seen:
                 seen.append(n)
+        n = photos_mod.icon_file(r.get("icon"))  # a picture icon travels with the recipe
+        if n and n not in seen:
+            seen.append(n)
     return seen
 
 

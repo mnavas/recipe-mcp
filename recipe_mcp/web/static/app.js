@@ -55,7 +55,10 @@ const ic = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidd
 
 const TILE = ["#C8472D", "#E08A1E", "#4F7A3A", "#7B4B6E", "#2F6F7A", "#7A5236", "#8C8A2E", "#B4533A", "#3E6A9A"];
 function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
-function tile(name, big = false, cover = null) {
+// a recipe's own icon: an emoji, or "photo:<file>" (a picture of its own)
+function tile(name, big = false, cover = null, icon = null) {
+  if (icon && icon.startsWith("photo:")) return `<span class="tile photo${big ? " big" : ""}"><img src="/photos/${esc(icon.slice(6))}?t=1" alt="" loading="lazy"></span>`;
+  if (icon) return `<span class="tile emoji${big ? " big" : ""}" style="background:color-mix(in srgb,${TILE[hash(name) % TILE.length]} 16%,var(--paper-2))">${esc(icon)}</span>`;
   if (cover) return `<span class="tile photo${big ? " big" : ""}"><img src="/photos/${esc(cover)}?t=1" alt="" loading="lazy"></span>`;
   const c = TILE[hash(name) % TILE.length];
   const letter = (String(name).trim().match(/\p{L}|\d/u) || ["?"])[0].toUpperCase();
@@ -276,7 +279,7 @@ function renderList() {
   const cur = S.route.id;
   $("#rlist").innerHTML = list.length ? list.map((r, i) => `
       <a class="rrow ${r.id === cur ? "on" : ""}" href="${recipeHash(r.id)}" style="--i:${Math.min(i, 20)}">
-        ${tile(r.name, false, r.cover)}
+        ${tile(r.name, false, r.cover, r.icon)}
         <div style="min-width:0"><div class="rname">${esc(r.name)}</div>
         <div class="rmeta">${esc(makes(r.servings, r.yield_unit))}${r.total_minutes || r.prep_minutes ? " · " + esc(r.total_minutes ? durR(r, "total_minutes") : durR(r, "prep_minutes")) : ""}${r.tags.length ? " · " + esc(r.tags.slice(0, r.total_minutes || r.prep_minutes ? 1 : 2).join(", ")) : ""}</div></div>
         ${cooking.has(r.id) ? '<span class="cooking-dot" title="Cooking now"></span>' : ""}
@@ -316,7 +319,7 @@ function renderHome() {
   const cooking = d.cooking || [];
   const card = (r, i) => `
     <a class="rcard" href="${recipeHash(r.id)}" style="--i:${i}">
-      ${tile(r.name, true, r.cover)}
+      ${tile(r.name, true, r.cover, r.icon)}
       <div><h3>${esc(r.name)}</h3><div class="rmeta">${esc(makes(r.servings, r.yield_unit))} · ${r.total_minutes || r.prep_minutes ? `${ic("timer", "s")} ${esc(r.total_minutes ? durR(r, "total_minutes") : "prep " + durR(r, "prep_minutes"))}` : `${r.n_ingredients} ingredients · ${r.n_steps} steps`}</div></div>
       <div class="tags">${r.tags.slice(0, 3).map((t) => `<span class="minitag">${esc(t)}</span>`).join("")}</div>
     </a>`;
@@ -335,7 +338,7 @@ function renderHome() {
       <div class="groups">${d.tags.map(([t, n], i) => {
         const some = d.recipes.filter((r) => r.tags.includes(t)).slice(0, 3);
         return `<button class="group" data-tag="${esc(t)}" style="--i:${Math.min(i, 16)}">
-          <span class="g-tiles">${some.map((r) => tile(r.name, false, r.cover)).join("")}</span>
+          <span class="g-tiles">${some.map((r) => tile(r.name, false, r.cover, r.icon)).join("")}</span>
           <span class="g-name">${esc(t)}</span><span class="g-n">${n} recipe${n === 1 ? "" : "s"}</span></button>`;
       }).join("")}</div>` : ""}
     <div class="section-h"><h2>${filt ? "Matching recipes" : "All recipes"}</h2><span class="hint">${list.length}${S.tag ? ` · in “${esc(S.tag)}”` : ""}</span>
@@ -877,7 +880,7 @@ function editable(r) {
     // each step remembers its saved position (o), so photos stay with their step when steps move
     steps: (() => { const titles = stepTitles(r); return withHeads((r.steps || []).map((x, i) => [x, i]), (p) => titles[p[1]])
       .map((p) => (p.h !== undefined ? p : typeof p[0] === "string" ? { t: p[0], o: r.id ? p[1] : null } : { t: p[0].t, o: p[0].o ?? null })); })(),
-    photos: (r.photos || []).map((p) => ({ ...p })),
+    photos: (r.photos || []).map((p) => ({ ...p })), icon: r.icon || "",
     notes: r.notes || "", source: r.source || "",
     prep_minutes: durR(r, "prep_minutes"), total_minutes: durR(r, "total_minutes"),
     headnote: r.headnote || "", editor_notes: r.editor_notes || "", status: r.status || "draft",
@@ -924,7 +927,15 @@ function renderEditor() {
       ${isNew ? `<a class="btn" href="#/" id="discard">Discard</a><button class="btn primary" id="saveNew">${ic("check", "s")} Save recipe</button>`
               : `<button class="btn primary" id="doneBtn">${ic("check", "s")} Done</button>`}
     </div>
-    <input class="r-title-in" id="eName" placeholder="Recipe name" value="${esc(d.name)}" aria-label="Recipe name">
+    <div class="name-row"><button class="icon-btn" id="eIcon" title="Change the icon" aria-label="Change the icon" aria-expanded="false">${editTile(d)}</button>
+      <input class="r-title-in" id="eName" placeholder="Recipe name" value="${esc(d.name)}" aria-label="Recipe name"></div>
+    <div class="icon-pick" id="iconPick" hidden>
+      <div class="ip-head"><b>Icon</b><span>An emoji or a picture of yours. Without one, lists show the dish photo or the first letter.</span></div>
+      <div class="ip-emojis">${FOOD_EMOJI.map((x) => `<button data-e="${x}" class="${d.icon === x ? "on" : ""}">${x}</button>`).join("")}</div>
+      <div class="ip-acts"><label class="field"><span>Another emoji</span><input class="in" id="ipOther" maxlength="16" style="width:90px" placeholder="🙂"></label>
+        <button class="btn small" id="ipUpload">${ic("camera", "s")} Use a picture…</button>
+        <button class="btn small ghost" id="ipNone">${ic("x", "s")} No icon</button></div>
+    </div>
     ${e.book ? `<label class="field" style="margin-bottom:12px"><span>Headnote · the short introduction printed above the recipe</span><textarea class="in headnote-in" id="eHead" rows="2" placeholder="Why this recipe matters, when to make it, what makes it work…">${esc(d.headnote)}</textarea></label>
       <div class="fields"><div class="field"><span>Status</span><span class="seg" id="eStatus">${["draft", "edited", "ready"].map((x) => `<button data-s="${x}" class="st-${x} ${d.status === x ? "on" : ""}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</span></div></div>` : ""}
     <div class="fields">
@@ -956,6 +967,7 @@ function renderEditor() {
   renderIngRows();
   renderStepRows();
   const bind = (id, key, conv = (x) => x) => ($(id).oninput = (ev) => { d[key] = conv(ev.target.value); changed(); });
+  bindIconPicker(d);
   bind("#eName", "name"); bind("#eServ", "servings"); bind("#eYield", "yield_unit"); bind("#eNotes", "notes"); bind("#eSource", "source");
   // times: say how it was read ("= 1 h 30 min") or that it wasn't, as they type
   [["#ePrep", "prep_minutes"], ["#eTotal", "total_minutes"]].forEach(([id, key]) => {
@@ -1148,6 +1160,47 @@ function dragRow(row, box, arr, rerender) {
     dragFrom = null;
     changed(); rerender();
   };
+}
+
+const FOOD_EMOJI = ["🍗", "🍖", "🥩", "🍔", "🌮", "🌯", "🥙", "🍕", "🍝", "🍜", "🍲", "🥘", "🍛", "🍣", "🍤", "🐟", "🦐", "🥗", "🥪", "🍳",
+  "🥚", "🥞", "🧇", "🥓", "🥐", "🍞", "🥖", "🫓", "🧀", "🍚", "🫘", "🌽", "🥔", "🥕", "🍅", "🥑", "🥦", "🧅", "🧄", "🌶️",
+  "🍎", "🍌", "🍓", "🍋", "🥥", "🍰", "🎂", "🧁", "🥧", "🍪", "🍩", "🍫", "🍮", "🍨", "☕", "🍵", "🥤", "🍹", "🥛", "🍯"];
+// the icon the lists will show: its own, else the dish photo, else the letter
+function editTile(d) {
+  const dish = (d.photos || []).find((p) => p.step === null || p.step === undefined);
+  return tile(d.name || "?", true, dish ? `${dish.id}.${dish.ext || "jpg"}` : null, d.icon || null);
+}
+function bindIconPicker(d) {
+  const btn = $("#eIcon"), pick = $("#iconPick");
+  const set = (icon) => {
+    d.icon = icon; changed();
+    btn.innerHTML = editTile(d);
+    pick.querySelectorAll(".ip-emojis button").forEach((b) => b.classList.toggle("on", b.dataset.e === icon));
+  };
+  btn.onclick = () => { pick.hidden = !pick.hidden; btn.setAttribute("aria-expanded", String(!pick.hidden)); };
+  pick.querySelectorAll(".ip-emojis button").forEach((b) => (b.onclick = () => set(b.dataset.e)));
+  const other = $("#ipOther");
+  other.onchange = other.onkeydown = (ev) => { if ((ev.type === "change" || ev.key === "Enter") && other.value.trim()) { set(other.value.trim()); other.value = ""; } };
+  $("#ipNone").onclick = () => set("");
+  $("#ipUpload").onclick = () => {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "image/*";
+    inp.onchange = async () => {
+      const f = inp.files[0];
+      if (!f) return;
+      const busy = toast("Adding the picture…", { ms: 60000 });
+      try {
+        const res = await fetch("/api/icon", { method: "POST", body: f, headers: { "Content-Type": f.type || "application/octet-stream" } });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || "Couldn't add it");
+        set(j.icon);
+      } catch (e) { toast(e.message, { bad: true, ms: 9000 }); }
+      busy();
+    };
+    inp.click();
+  };
+  // the name gives the letter: keep the button in step while typing
+  $("#eName").addEventListener("input", () => { if (!d.icon) btn.innerHTML = editTile(d); });
 }
 
 function payload() {
@@ -1755,7 +1808,7 @@ function renderBook() {
           <button class="iconbtn ch-del" title="Delete chapter">${ic("trash", "s")}</button></div>
         <div class="ch-rows">${ch.recipes.map((r, ri) => `
           <div class="brow" draggable="true" data-ci="${ci}" data-ri="${ri}" data-id="${esc(r.id)}">
-            <span class="grip">${ic("grip", "s")}</span>${tile(r.name, false, r.cover)}
+            <span class="grip">${ic("grip", "s")}</span>${tile(r.name, false, r.cover, r.icon)}
             <a class="grow" href="${bookRecipeHash(b.id, r.id)}"><div class="rname">${esc(r.name)}</div>
               <div class="rmeta">${r.headnote ? "" : '<span class="warn">no headnote</span> · '}${r.n_ingredients} ingredients · ${r.n_steps} steps${r.origin_changed ? ' · <span class="warn">family recipe changed</span>' : ""}</div></a>
             <button class="pill st-${r.status}" data-id="${esc(r.id)}" title="Click to change">${STATUS_LABEL[r.status] || r.status}</button>
@@ -1869,7 +1922,7 @@ function openAddRecipesToBook(ci) {
   const all = S.data.recipes.filter((r) => !inBook.has(r.id));
   const chosen = new Set();
   const list = (q = "") => all.filter((r) => !q || r.search.includes(q.toLowerCase())).map((r) => `
-    <label class="pickrow">${tile(r.name, false, r.cover)}<div class="grow"><div class="rname">${esc(r.name)}</div><div class="rmeta">${esc(r.tags.join(", "))}</div></div>
+    <label class="pickrow">${tile(r.name, false, r.cover, r.icon)}<div class="grow"><div class="rname">${esc(r.name)}</div><div class="rmeta">${esc(r.tags.join(", "))}</div></div>
     <input type="checkbox" data-id="${esc(r.id)}" ${chosen.has(r.id) ? "checked" : ""}></label>`).join("") || `<p class="hint">${all.length ? "Nothing matches." : "Every recipe is already in this book."}</p>`;
   openDialog(`<div class="dlg-h"><h2>Add recipes</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
     <div class="dlg-b"><div class="fields"><label class="field" style="flex:1"><span>To the chapter</span><select class="in" id="arCh">${b.chapters.map((c, i) => `<option value="${i}" ${i === ci ? "selected" : ""}>${esc(c.title)}</option>`).join("")}</select></label></div>
@@ -1951,7 +2004,7 @@ function openExport({ book, ids }) {
   // the ones already chosen (opened from a recipe) come first, so they are in sight
   const order = [...S.data.recipes.filter((r) => chosen.has(r.id)), ...S.data.recipes.filter((r) => !chosen.has(r.id))];
   const list = (qs = "") => order.filter((r) => !qs || r.search.includes(qs.toLowerCase())).map((r) => `
-    <label class="pickrow">${tile(r.name, false, r.cover)}<div class="grow"><div class="rname">${esc(r.name)}</div><div class="rmeta">${esc(r.tags.join(", "))}</div></div>
+    <label class="pickrow">${tile(r.name, false, r.cover, r.icon)}<div class="grow"><div class="rname">${esc(r.name)}</div><div class="rmeta">${esc(r.tags.join(", "))}</div></div>
     <input type="checkbox" data-id="${esc(r.id)}" ${chosen.has(r.id) ? "checked" : ""}></label>`).join("") || `<p class="hint">Nothing matches.</p>`;
   const page = store.get("cb-print-page", "A5");
   openDialog(`<div class="dlg-h"><h2>${book ? `Export “${esc(book.title)}”` : ids && ids.length === 1 ? "Print or share this recipe" : "Print, export or share recipes"}</h2><button class="iconbtn" data-close>${ic("x")}</button></div>
