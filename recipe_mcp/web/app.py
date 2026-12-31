@@ -462,13 +462,17 @@ def clean_recipe(body: dict, existing: dict | None = None) -> dict:
         r.pop("step_sections", None)
     r["notes"] = str(body.get("notes", r.get("notes", "")) or "")
     r["source"] = str(body.get("source", r.get("source", "")) or "")
-    for f in times_mod.FIELDS:  # "1 h 30", "45 min" or minutes; empty removes it
+    for f in times_mod.FIELDS:  # "1 h 30", "45 min", a range "20-30 min" or minutes; empty removes it
         if f in body:
-            v = times_mod.minutes(body[f])
-            if v:
-                r[f] = v
+            lo, hi = times_mod.time_range(body[f])
+            if lo:
+                r[f] = lo
             else:
                 r.pop(f, None)
+            if lo and hi:
+                r[times_mod.MAX_OF[f]] = hi
+            else:
+                r.pop(times_mod.MAX_OF[f], None)
     tags = body.get("tags", r.get("tags", [])) or []
     seen, out = set(), []
     for t in tags:
@@ -1329,13 +1333,15 @@ If there is no recipe, set ok to false and say why in problem."""
         data["step_sections"] = secs
     for f in times_mod.FIELDS:
         try:
-            v = times_mod.minutes(data.get(f))
+            v, hi = times_mod.time_range(data.get(f))
         except ValueError:
-            v = None
+            v, hi = None, None
         if v:
             data[f] = v
         else:
             data.pop(f, None)
+        if v and hi:
+            data[times_mod.MAX_OF[f]] = hi
     return JSONResponse({"draft": data})
 
 

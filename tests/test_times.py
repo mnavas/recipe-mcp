@@ -171,3 +171,35 @@ def test_page_asks_for_the_current_script(tmp_path, monkeypatch):
     page = c.get("/").text
     assert "app.js?v=1\"" not in page and f"app.js?v={appmod.VERSION}-" in page
     assert f"app.css?v={appmod.VERSION}-" in page
+
+
+# -- ranges: "20-30 min" keeps 20 in prep_minutes and 30 in prep_max_minutes
+@pytest.mark.parametrize("text,lo,hi,shown", [
+    ("20-30 min", 20, 30, "20–30 min"),
+    ("1-2 h", 60, 120, "1–2 h"),
+    ("45 min - 1 h", 45, 60, "45 min – 1 h"),
+    ("1 h 30 – 2 h", 90, 120, "1 h 30 min – 2 h"),
+    ("30-20", 20, 30, "20–30 min"),
+    ("30-30 min", 30, None, "30 min"),
+    ("2-3 días", 2880, 4320, "2–3 days"),
+    ("1:30", 90, None, "1 h 30 min"),
+])
+def test_time_range(text, lo, hi, shown):
+    assert times.time_range(text) == (lo, hi)
+    assert times.range_text(lo, hi) == shown
+
+
+def test_time_range_typo():
+    with pytest.raises(ValueError):
+        times.time_range("20-abc")
+
+
+def test_range_saved_and_dropped(store):
+    r = store.save("Stew", ING, prep_minutes="20-30 min", total_minutes="1-2 h")
+    assert (r["prep_minutes"], r["prep_max_minutes"]) == (20, 30)
+    assert (r["total_minutes"], r["total_max_minutes"]) == (60, 120)
+    assert times.summary(r) == "Prep 20–30 min · Ready in 1–2 h"
+    r = store.update(r["id"], {"prep_minutes": 15})      # one time again: the range goes
+    assert r["prep_minutes"] == 15 and "prep_max_minutes" not in r
+    assert r["total_max_minutes"] == 120
+    assert display.recipe_view(r)["times"]["total_minutes"]["text"] == "1–2 h"

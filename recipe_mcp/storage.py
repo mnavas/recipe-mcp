@@ -73,7 +73,8 @@ class RecipeStore:
     def save(self, name: str, ingredients: list[dict], *, steps: list | None = None,
              step_sections: list[dict] | None = None, servings: float = 1, yield_unit: str = "serving", notes: str = "",
              tags: list[str] | None = None, source: str = "",
-             recipe_id: str | None = None, prep_minutes=None, total_minutes=None) -> dict:
+             recipe_id: str | None = None, prep_minutes=None, total_minutes=None,
+             prep_max_minutes=None, total_max_minutes=None) -> dict:
         """Create a new recipe or overwrite an existing one (by id)."""
         rid = recipe_id or slugify(name)
         existing = self.get(rid) if self._path(rid).exists() else None
@@ -89,7 +90,8 @@ class RecipeStore:
             "notes": notes,
             "tags": list(tags or []),
             "source": source,
-            **times.clean({"prep_minutes": prep_minutes, "total_minutes": total_minutes}),
+            **times.clean({"prep_minutes": prep_minutes, "total_minutes": total_minutes,
+                           "prep_max_minutes": prep_max_minutes, "total_max_minutes": total_max_minutes}),
             "created_at": existing["created_at"] if existing else _now(),
             "updated_at": _now(),
         }

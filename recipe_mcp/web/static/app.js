@@ -278,7 +278,7 @@ function renderList() {
       <a class="rrow ${r.id === cur ? "on" : ""}" href="${recipeHash(r.id)}" style="--i:${Math.min(i, 20)}">
         ${tile(r.name, false, r.cover)}
         <div style="min-width:0"><div class="rname">${esc(r.name)}</div>
-        <div class="rmeta">${esc(makes(r.servings, r.yield_unit))}${r.total_minutes || r.prep_minutes ? " · " + esc(dur(r.total_minutes || r.prep_minutes)) : ""}${r.tags.length ? " · " + esc(r.tags.slice(0, r.total_minutes || r.prep_minutes ? 1 : 2).join(", ")) : ""}</div></div>
+        <div class="rmeta">${esc(makes(r.servings, r.yield_unit))}${r.total_minutes || r.prep_minutes ? " · " + esc(r.total_minutes ? durR(r, "total_minutes") : durR(r, "prep_minutes")) : ""}${r.tags.length ? " · " + esc(r.tags.slice(0, r.total_minutes || r.prep_minutes ? 1 : 2).join(", ")) : ""}</div></div>
         ${cooking.has(r.id) ? '<span class="cooking-dot" title="Cooking now"></span>' : ""}
       </a>`).join("")
     : `<div class="none">${d.recipes.length ? `Nothing matches “${esc(S.q || S.tag)}”.<br><button class="btn small" id="clearQ" style="margin-top:10px">Show all recipes</button>` : "No recipes yet."}</div>`;
@@ -317,7 +317,7 @@ function renderHome() {
   const card = (r, i) => `
     <a class="rcard" href="${recipeHash(r.id)}" style="--i:${i}">
       ${tile(r.name, true, r.cover)}
-      <div><h3>${esc(r.name)}</h3><div class="rmeta">${esc(makes(r.servings, r.yield_unit))} · ${r.total_minutes || r.prep_minutes ? `${ic("timer", "s")} ${esc(r.total_minutes ? dur(r.total_minutes) : "prep " + dur(r.prep_minutes))}` : `${r.n_ingredients} ingredients · ${r.n_steps} steps`}</div></div>
+      <div><h3>${esc(r.name)}</h3><div class="rmeta">${esc(makes(r.servings, r.yield_unit))} · ${r.total_minutes || r.prep_minutes ? `${ic("timer", "s")} ${esc(r.total_minutes ? durR(r, "total_minutes") : "prep " + durR(r, "prep_minutes"))}` : `${r.n_ingredients} ingredients · ${r.n_steps} steps`}</div></div>
       <div class="tags">${r.tags.slice(0, 3).map((t) => `<span class="minitag">${esc(t)}</span>`).join("")}</div>
     </a>`;
   const filt = S.q || S.tag;
@@ -595,8 +595,8 @@ function renderRecipe() {
     ${bk && r.headnote ? `<p class="headnote">${esc(r.headnote)}</p>` : ""}
     <div class="r-meta">
       <span>Makes <b>${esc(makes(base, r.yield_unit))}</b></span>
-      ${r.prep_minutes ? `<span title="Hands-on time">${ic("timer", "s")} Prep <b>${dur(r.prep_minutes)}</b></span>` : ""}
-      ${r.total_minutes ? `<span title="From starting to eating, waiting included">${r.prep_minutes ? "" : ic("timer", "s") + " "}Ready in <b>${dur(r.total_minutes)}</b></span>` : ""}
+      ${r.prep_minutes ? `<span title="Hands-on time">${ic("timer", "s")} Prep <b>${durR(r, "prep_minutes")}</b></span>` : ""}
+      ${r.total_minutes ? `<span title="From starting to eating, waiting included">${r.prep_minutes ? "" : ic("timer", "s") + " "}Ready in <b>${durR(r, "total_minutes")}</b></span>` : ""}
       <span>${r.ingredients.length} ingredients</span><span>${r.steps.length} steps</span>
       ${v.total_grams ? `<span>${num(v.total_grams * (1 / f))} g in all</span>` : ""}
     </div>
@@ -845,7 +845,30 @@ function parseDur(v) {  // → minutes, 0 for empty, null for "that isn't a time
   }
   return any ? Math.round(t) : null;
 }
-function timesText(r) { return [["prep_minutes", "Prep"], ["total_minutes", "Ready in"]].filter(([k]) => r[k]).map(([k, l]) => `${l} ${dur(r[k])}`).join(" · "); }
+// a time may be a range: "20-30 min", "1-2 h", "45 min - 1 h" (times.py: shorter end in
+// prep_minutes / total_minutes, longer in prep_max_minutes / total_max_minutes)
+function durRange(lo, hi) {
+  lo = Math.round(Number(lo) || 0); hi = Math.round(Number(hi) || 0);
+  if (!lo) return ""; if (!hi || hi <= lo) return dur(lo);
+  if (hi < 60) return `${lo}–${hi} min`;
+  if (lo % 60 === 0 && hi % 60 === 0 && hi < 1440) return `${lo / 60}–${hi / 60} h`;
+  if (lo % 1440 === 0 && hi % 1440 === 0) return `${lo / 1440}–${hi / 1440} days`;
+  return `${dur(lo)} – ${dur(hi)}`;
+}
+const durR = (r, k) => durRange(r[k], r[k.replace("_minutes", "_max_minutes")]);
+function parseRange(v) {  // → { lo, hi } in minutes (hi 0 when it's one time), { lo: 0 } for empty, null for "that isn't a time"
+  const s = String(v ?? "").trim().toLowerCase();
+  const halves = /^\d+:\d{1,2}$/.test(s) ? [s] : s.split(/\s*(?:-|–|—|~|〜)\s*/);
+  if (halves.length === 1) { const m = parseDur(s); return m === null ? null : { lo: m, hi: 0 }; }
+  if (halves.length !== 2 || !halves[0] || !halves[1]) return null;
+  let [a, b] = halves;
+  const unit = b.match(/[a-zá-ú]+/);
+  if (!/[a-zá-ú:]/.test(a) && unit) a = `${a} ${unit[0]}`;
+  const lo = parseDur(a), hi = parseDur(b);
+  if (!lo || !hi) return null;
+  return { lo: Math.min(lo, hi), hi: Math.max(lo, hi) > Math.min(lo, hi) ? Math.max(lo, hi) : 0 };
+}
+function timesText(r) { return [["prep_minutes", "Prep"], ["total_minutes", "Ready in"]].filter(([k]) => r[k]).map(([k, l]) => `${l} ${durR(r, k)}`).join(" · "); }
 function editable(r) {
   return {
     name: r.name || "", servings: r.servings ?? 1, yield_unit: r.yield_unit || "serving", tags: [...(r.tags || [])],
@@ -856,7 +879,7 @@ function editable(r) {
       .map((p) => (p.h !== undefined ? p : typeof p[0] === "string" ? { t: p[0], o: r.id ? p[1] : null } : { t: p[0].t, o: p[0].o ?? null })); })(),
     photos: (r.photos || []).map((p) => ({ ...p })),
     notes: r.notes || "", source: r.source || "",
-    prep_minutes: dur(r.prep_minutes), total_minutes: dur(r.total_minutes),
+    prep_minutes: durR(r, "prep_minutes"), total_minutes: durR(r, "total_minutes"),
     headnote: r.headnote || "", editor_notes: r.editor_notes || "", status: r.status || "draft",
   };
 }
@@ -907,8 +930,8 @@ function renderEditor() {
     <div class="fields">
       <label class="field"><span>Makes</span><input class="in" id="eServ" inputmode="decimal" style="width:80px" value="${esc(num(d.servings))}"></label>
       <label class="field"><span>of</span><input class="in" id="eYield" list="yields" style="width:130px" value="${esc(d.yield_unit)}" placeholder="servings"></label>
-      <label class="field time-f" title="Hands-on time: measuring, chopping, kneading"><span>Prep <i class="opt">optional</i></span><input class="in" id="ePrep" style="width:110px" value="${esc(d.prep_minutes || "")}" placeholder="20 min"><em class="tnote" id="ePrepN"></em></label>
-      <label class="field time-f" title="From starting to eating, waiting included: rising, resting, baking"><span>Ready in <i class="opt">optional</i></span><input class="in" id="eTotal" style="width:110px" value="${esc(d.total_minutes || "")}" placeholder="1 h 30"><em class="tnote" id="eTotalN"></em></label>
+      <label class="field time-f" title="Hands-on time: measuring, chopping, kneading"><span>Prep <i class="opt">optional</i></span><input class="in" id="ePrep" style="width:110px" value="${esc(d.prep_minutes || "")}" placeholder="20-30 min"><em class="tnote" id="ePrepN"></em></label>
+      <label class="field time-f" title="From starting to eating, waiting included: rising, resting, baking"><span>Ready in <i class="opt">optional</i></span><input class="in" id="eTotal" style="width:110px" value="${esc(d.total_minutes || "")}" placeholder="1-2 h"><em class="tnote" id="eTotalN"></em></label>
       <div class="field" style="flex:1"><span>Tags</span><div class="tagsin" id="eTags">${d.tags.map((t, i) => `<span class="chip">${esc(t)}<button data-i="${i}" aria-label="Remove ${esc(t)}">${ic("x", "s")}</button></span>`).join("")}<input id="eTagIn" placeholder="${d.tags.length ? "" : "bread, quick, vegetarian…"}" list="taglist"></div></div>
     </div>
     <datalist id="yields">${["serving", "loaf", "cookie", "muffin", "pizza", "cake", "batch", "jar", "piece"].map((y) => `<option value="${y}">`).join("")}</datalist>
@@ -938,13 +961,13 @@ function renderEditor() {
   [["#ePrep", "prep_minutes"], ["#eTotal", "total_minutes"]].forEach(([id, key]) => {
     const inp = $(id), note = $(id + "N");
     const show = () => {
-      const m = parseDur(inp.value), typed = inp.value.trim();
-      inp.classList.toggle("bad", m === null);
-      note.textContent = m === null ? "try “45 min” or “1 h 30”" : m && typed !== dur(m) ? `= ${dur(m)}` : "";
-      note.classList.toggle("bad", m === null);
+      const t = parseRange(inp.value), m = t && t.lo, typed = inp.value.trim(), read = t ? durRange(t.lo, t.hi) : "";
+      inp.classList.toggle("bad", t === null);
+      note.textContent = t === null ? "try “45 min”, “1 h 30” or “20-30 min”" : m && typed !== read ? `= ${read}` : "";
+      note.classList.toggle("bad", t === null);
     };
     inp.oninput = () => { d[key] = inp.value; show(); changed(); };
-    inp.onblur = () => { const m = parseDur(inp.value); if (m) { inp.value = d[key] = dur(m); show(); } };
+    inp.onblur = () => { const t = parseRange(inp.value); if (t && t.lo) { inp.value = d[key] = durRange(t.lo, t.hi); show(); } };
     show();
   });
   autosize($("#eNotes"));
@@ -1137,7 +1160,8 @@ function payload() {
     return { ...p, step: at < 0 ? null : at };
   });
   const sent = d.steps.filter((x) => x.h !== undefined || x.t.trim()).map((x) => (x.h !== undefined ? { section: x.h } : x.t));
-  const mins = (v) => { const m = parseDur(v); return m === null ? v : m; };
+  // one time goes as minutes, a range as "20-30" (the server splits it); anything else as typed, to be refused
+  const mins = (v) => { const t = parseRange(v); return t === null ? v : t.hi ? `${t.lo}-${t.hi}` : t.lo; };
   return { ...d, steps: sent, photos, _sent: steps, prep_minutes: mins(d.prep_minutes), total_minutes: mins(d.total_minutes),
     servings: d.servings, ingredients: d.ingredients.map((g) => (g.h !== undefined ? { section: g.h } : { ...g, amount: g.amount === "" ? "" : (parseAmount(g.amount) ?? g.amount) })) };
 }

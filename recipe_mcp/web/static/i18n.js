@@ -122,6 +122,7 @@
     ["Prep", "Preparación", "下ごしらえ"],
     ["Ready in", "Listo en", "所要時間"],
     ["Hands-on time", "Tiempo de trabajo activo", "実働時間"],
+    ["try “45 min”, “1 h 30” or “20-30 min”", "prueba “45 min”, “1 h 30” o “20-30 min”", "「45 min」「1 h 30」「20-30 min」のように"],
     ["Hands-on time: measuring, chopping, kneading", "Tiempo de trabajo activo: medir, picar, amasar", "実働時間：計量、カット、こねる"],
     ["From starting to eating, waiting included", "Desde que empiezas hasta comer, esperas incluidas", "作り始めてから食べるまで（待ち時間を含む）"],
     ["From starting to eating, waiting included: rising, resting, baking", "Desde que empiezas hasta comer, esperas incluidas: levar, reposar, hornear", "作り始めてから食べるまで（発酵・休ませ・焼成を含む）"],
@@ -488,6 +489,12 @@
   /* ------------------------------------------------------------ patterns
      Texts with numbers or names in them. A group written @n is translated too. */
   const pl = (n, one, many) => (Number(n) === 1 ? one : many);
+  // "1 h 30 min" → "1 h 30 min" / "1時間30分"; "20–30 min" → "20〜30分"; "2 days" → "2 días" / "2日"
+  function durText(t) {
+    if (L === 0) return t.replace(/\b(\d+) days\b/g, "$1 días").replace(/\b1 day\b/g, "1 día").replace(/–(\d+) days\b/g, "–$1 días");
+    return t.replace(/(\d+)\s*days?\b/g, "$1日").replace(/(\d+)\s*h\b/g, "$1時間").replace(/(\d+)\s*min\b/g, "$1分")
+      .replace(/\s*[–-]\s*/g, "〜").replace(/\s+/g, "");
+  }
   const PATTERNS = [
     [new RegExp(`^([\\d.,½¼¾⅓⅔]+) (${YIELDS.flatMap((y) => y.slice(0, 2)).join("|")})$`), (m) => `${m[1]} ${yieldWord(m[2], m[1])}`, (m) => `${m[1]}${yieldWord(m[2], m[1])}`],
     [/^(\d+) recipes?$/, (m) => `${m[1]} ${pl(m[1], "receta", "recetas")}`, (m) => `${m[1]}件のレシピ`],
@@ -502,11 +509,13 @@
     [/^(\d+) h ago$/, (m) => `hace ${m[1]} h`, (m) => `${m[1]}時間前`],
     [/^(\d+) days ago$/, (m) => `hace ${m[1]} días`, (m) => `${m[1]}日前`],
     [/^Updated (.+)$/, (m) => `Actualizada ${tr(m[1])}`, (m) => `${tr(m[1])}に更新`],
-    [/^(\d+) min$/, (m) => `${m[1]} min`, (m) => `${m[1]}分`],
-    [/^(\d+) h$/, (m) => `${m[1]} h`, (m) => `${m[1]}時間`],
-    [/^(\d+) h (\d+) min$/, (m) => `${m[1]} h ${m[2]} min`, (m) => `${m[1]}時間${m[2]}分`],
+    // times and ranges: "20 min", "1 h 30 min", "20–30 min", "1–2 h", "45 min – 1 h", "2 days"
+    [/^\d+(?:\s*(?:days?|h|min|–|-)\s*\d*)*\s*(?:days?|h|min)$/, (m) => durText(m[0]), (m) => durText(m[0])],
     [/^Source: (.+)$/, (m) => `Fuente: ${m[1]}`, (m) => `出典：${m[1]}`],
     [/^(\d+) h (\d+)$/, (m) => `${m[1]} h ${m[2]}`, (m) => `${m[1]}時間${m[2]}分`],
+    [/^(\d+)-(\d+) (min|h)$/, (m) => `${m[1]}-${m[2]} ${m[3]}`, (m) => `${m[1]}〜${m[2]}${m[3] === "h" ? "時間" : "分"}`],
+    [/^“(.+)” isn't a time — try .*$/, (m) => `“${m[1]}” no es un tiempo — prueba “45 min”, “1 h 30” o “20-30 min”`, (m) => `「${m[1]}」は時間として読めません。「45 min」「1 h 30」「20-30 min」のように書いてください`],
+    [/^(.+) is longer than two weeks — is that right\?$/, (m) => `${durText(m[1])} es más de dos semanas — ¿está bien?`, (m) => `${durText(m[1])}は2週間より長いです。合っていますか？`],
     [/^prep (.+)$/, (m) => `prep. ${tr(m[1])}`, (m) => `下ごしらえ ${tr(m[1])}`],
     [/^(\d+) of (\d+) ready$/, (m) => `${m[1]} de ${m[2]} ${pl(m[2], "lista", "listas")}`, (m) => `${m[2]}品中${m[1]}品完了`],
     [/^Continue cooking · step (\d+)$/, (m) => `Seguir cocinando · paso ${m[1]}`, (m) => `調理を続ける · 手順 ${m[1]}`],

@@ -236,7 +236,7 @@ class BookStore:
             r["step_sections"] = src["step_sections"]
         else:
             r.pop("step_sections", None)
-        for f in times.FIELDS:
+        for f in times.FIELDS + tuple(times.MAX_OF.values()):
             if src.get(f):
                 r[f] = src[f]
             else:
