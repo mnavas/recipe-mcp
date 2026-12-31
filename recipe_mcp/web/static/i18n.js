@@ -227,6 +227,7 @@
     ["Source", "Fuente", "出典"],
     ["A link, a book, Grandma…", "Un enlace, un libro, la abuela…", "リンク、本、おばあちゃん…"],
     ["Tips, what worked, what to try next time", "Consejos, qué funcionó, qué probar la próxima vez", "コツ、うまくいったこと、次に試すこと"],
+    ["serving", "porción", "人分"],
     ["servings", "porciones", "人分"],
     ["How many", "Cuántos", "数"],
     ["Changed", "Cambiado", "変更あり"],
