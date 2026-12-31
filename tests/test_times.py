@@ -223,3 +223,32 @@ def test_step_timer_ranges(text, label, sec, mx):
 
 def test_step_timer_ignores_non_times():
     assert display.timers("Heat to 180 °C for 2 m") == []
+
+
+# -- one timer for a time in parts or in words
+@pytest.mark.parametrize("text,label,sec,mx", [
+    ("Cocinar 1 hora y 30 minutos", "1 hora y 30 minutos", 5400, None),
+    ("Bake 1 h 30 min", "1 h 30 min", 5400, None),
+    ("1h30 en el horno", "1h30", 5400, None),
+    ("1時間30分煮る", "1時間30分", 5400, None),
+    ("Hornear 2 horas y media", "2 horas y media", 9000, None),
+    ("Reposar media hora", "media hora", 1800, None),
+    ("Rest half an hour", "half an hour", 1800, None),
+    ("Cocinar una hora", "una hora", 3600, None),
+    ("dos a tres horas", "dos a tres horas", 7200, 10800),
+    ("Hornear 1 h 30 - 2 h", "1 h 30 - 2 h", 5400, 7200),
+])
+def test_step_timer_compound_and_words(text, label, sec, mx):
+    (t,) = display.timers(text)
+    assert (t["label"], t["seconds"], t["max_seconds"]) == (label, sec, mx)
+
+
+@pytest.mark.parametrize("text,labels", [
+    ("2 horas y 3 huevos", ["2 horas"]),
+    ("Añadir una taza de agua", []),
+    ("Luego de un rato", []),
+    ("Hornear 2 horas a 180°C", ["2 horas"]),
+    ("Bulk ferment 4-6 h, rest 30 min", ["4-6 h", "30 min"]),
+])
+def test_step_timer_leaves_the_rest(text, labels):
+    assert [t["label"] for t in display.timers(text)] == labels
