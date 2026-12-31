@@ -1442,10 +1442,10 @@ function renderTimers() {
   box.innerHTML = timers.map((t) => {
     const left = t.paused != null ? t.paused : t.end - now;
     const more = t.ringing && t.max && !t.extended ? t.max - t.total : 0;   // seconds to the long end
-    return `<div class="timer ${t.ringing ? "ring" : ""} ${t.paused != null ? "paused" : ""}" data-id="${t.id}">
+    return `<div class="timer ${t.ringing ? "ring" : ""} ${more ? "check" : ""} ${t.paused != null ? "paused" : ""}" data-id="${t.id}">
       ${ic(t.ringing ? "flame" : "timer")}
       <div class="grow"><div class="clock">${t.ringing ? (more ? "Check it" : "Time's up") : fmtClock(left)}</div><div class="lb">${esc(t.label)}${t.sub ? " · " + esc(t.sub) : ""}</div></div>
-      ${more ? `<button class="tm" title="Keep going to the long end" style="width:auto;padding:0 9px;font-weight:600">+${more < 60 ? `${more} s` : `${Math.round(more / 60)} min`}</button>` : ""}
+      ${more ? `<button class="tm" title="Keep going to the long end">+${more < 60 ? `${more} s` : `${Math.round(more / 60)} min`}</button>` : ""}
       ${t.ringing ? "" : `<button class="tp" title="${t.paused != null ? "Resume" : "Pause"}">${ic(t.paused != null ? "play" : "pause", "s")}</button>`}
       <button class="tx" title="${t.ringing ? "Stop" : "Cancel"}">${ic(t.ringing ? "check" : "x", "s")}</button></div>`;
   }).join("");

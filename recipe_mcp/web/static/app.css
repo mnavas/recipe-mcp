@@ -424,6 +424,13 @@ textarea.in { resize: vertical; line-height: 1.5; }
   cursor: pointer; display: grid; place-items: center; }
 .timer.ring { background: var(--tomato); animation: ring 1s infinite; }
 .timer.paused .clock { opacity: .55; }
+.timer .clock { white-space: nowrap; }
+/* a range rang at its short end: "Check it", the step's time, and "+5 min" to the long end */
+.timer.check { width: max-content; max-width: calc(100vw - 32px); }
+.timer.check .grow { flex: 1 1 auto; }
+.timer.check .lb { max-width: 190px; }
+.timer .tm { width: auto; padding: 0 11px; font-weight: 700; font-size: 13px; white-space: nowrap; background: rgba(255, 255, 255, .22); }
+.timer .tm:hover { background: rgba(255, 255, 255, .32); }
 
 body:has(.cook:not([hidden])) .timers { left: 16px; bottom: 96px; }
 
