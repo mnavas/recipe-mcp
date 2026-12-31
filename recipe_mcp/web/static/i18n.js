@@ -464,10 +464,32 @@
     ["New book", ["Nuevo", "新しい本"][L]],
   ]);
 
+  /* -------------------------------------------------------------- yields
+     What a recipe makes. The recipe keeps the English word (the app's own), and
+     you see and type it in your language. [en, en plural, es, es plural, ja counter] */
+  const YIELDS = [
+    ["serving", "servings", "porción", "porciones", "人分"],
+    ["loaf", "loaves", "pan", "panes", "斤"],
+    ["cookie", "cookies", "galleta", "galletas", "枚"],
+    ["muffin", "muffins", "muffin", "muffins", "個"],
+    ["pizza", "pizzas", "pizza", "pizzas", "枚"],
+    ["cake", "cakes", "torta", "tortas", "台"],
+    ["batch", "batches", "tanda", "tandas", "回分"],
+    ["jar", "jars", "frasco", "frascos", "瓶"],
+    ["piece", "pieces", "pieza", "piezas", "個"],
+  ];
+  const yieldWord = (en, n) => {
+    const y = YIELDS.find((x) => x[0] === en || x[1] === en);
+    if (!y || L < 0) return null;
+    if (L === 1) return y[4];
+    return (n === undefined ? en === y[1] : amountOf(n) > 1 || amountOf(n) === 0) ? y[3] : y[2];
+  };
+
   /* ------------------------------------------------------------ patterns
      Texts with numbers or names in them. A group written @n is translated too. */
   const pl = (n, one, many) => (Number(n) === 1 ? one : many);
   const PATTERNS = [
+    [new RegExp(`^([\\d.,½¼¾⅓⅔]+) (${YIELDS.flatMap((y) => y.slice(0, 2)).join("|")})$`), (m) => `${m[1]} ${yieldWord(m[2], m[1])}`, (m) => `${m[1]}${yieldWord(m[2], m[1])}`],
     [/^(\d+) recipes?$/, (m) => `${m[1]} ${pl(m[1], "receta", "recetas")}`, (m) => `${m[1]}件のレシピ`],
     [/^(\d+) ingredients?$/, (m) => `${m[1]} ${pl(m[1], "ingrediente", "ingredientes")}`, (m) => `材料${m[1]}品`],
     [/^(\d+) steps?$/, (m) => `${m[1]} ${pl(m[1], "paso", "pasos")}`, (m) => `${m[1]}手順`],
@@ -476,7 +498,6 @@
     [/^(\d+) draft$/, (m) => `${m[1]} en borrador`, (m) => `下書き${m[1]}`],
     [/^(\d+) edited$/, (m) => `${m[1]} ${pl(m[1], "editada", "editadas")}`, (m) => `編集済み${m[1]}`],
     [/^(\d+) ready$/, (m) => `${m[1]} ${pl(m[1], "lista", "listas")}`, (m) => `完成${m[1]}`],
-    [/^([\d.,½¼¾⅓⅔]+) servings?$/, (m) => `${m[1]} ${pl(m[1], "porción", "porciones")}`, (m) => `${m[1]}人分`],
     [/^(\d+) min ago$/, (m) => `hace ${m[1]} min`, (m) => `${m[1]}分前`],
     [/^(\d+) h ago$/, (m) => `hace ${m[1]} h`, (m) => `${m[1]}時間前`],
     [/^(\d+) days ago$/, (m) => `hace ${m[1]} días`, (m) => `${m[1]}日前`],
@@ -586,6 +607,55 @@
       .replace(/(\d)\s+(?=[かけ枚缶本枝斤つまみ])/g, "$1");
   }
 
+  /* ---------------------------------------- the editor's yield and unit boxes */
+  const fold = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  // ingredient units as the editor shows them: [stored, es, ja]
+  const EDIT_UNITS = [
+    ["cup", "taza", "カップ"], ["tbsp", "cda.", "大さじ"], ["tsp", "cdta.", "小さじ"], ["count", "unidad", "個"],
+    ["clove", "diente", "かけ"], ["slice", "rebanada", "枚"], ["leaf", "hoja", "枚"], ["pinch", "pizca", "つまみ"],
+    ["to taste", "al gusto", "適量"], ["can", "lata", "缶"], ["oz", "oz", "オンス"], ["lb", "lb", "ポンド"],
+  ];
+  const BACK_YIELD = new Map(), BACK_UNIT = new Map();
+  for (const y of YIELDS) [y[2], y[3]].concat(L === 1 ? [y[4]] : []).forEach((w) => BACK_YIELD.set(fold(w), y[0]));
+  for (const [en, es, ja] of EDIT_UNITS) {
+    [es, es.replace(/\.$/, ""), ja].forEach((w) => BACK_UNIT.set(fold(w), en));
+    const u = UNITS.find((x) => x[0].includes(en));
+    if (u) [u[1], u[2]].forEach((w) => BACK_UNIT.set(fold(w), en));
+  }
+  // Japanese counters are shared (枚 is cookie and pizza): keep what the box already says
+  // "Makes 4 · porciones": the box shows the plural
+  const showYield = (v) => { const y = YIELDS.find((x) => x[0] === v || x[1] === v); return y ? yieldWord(y[1]) : null; };
+  const showUnit = (v) => { const u = EDIT_UNITS.find((x) => x[0] === v || (v === "cups" && x[0] === "cup")); return u ? u[1 + L] : null; };
+  function editBox(el) {
+    if (L < 0 || el.dataset.i18nShown === el.value) return;
+    const yieldBox = el.id === "eYield";
+    if (!yieldBox && !UNITS_ON) return;
+    const t = yieldBox ? showYield(el.value) : showUnit(el.value);
+    if (t && t !== el.value) { el.dataset.i18nStored = el.value; el.value = t; }
+    el.dataset.i18nShown = el.value;
+  }
+  function suggestions(list) {
+    if (L < 0 || list.dataset.i18n) return;
+    const yields = list.id === "yields";
+    if (!yields && !UNITS_ON) return;
+    list.dataset.i18n = "1";
+    list.querySelectorAll("option").forEach((o) => { const t = yields ? showYield(o.value) : showUnit(o.value); if (t) o.value = t; });
+  }
+  // what the app reads from the box: the stored word, so amounts still convert and scale
+  if (L >= 0) document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (!el.matches || !el.matches("#eYield, input.unit")) return;
+    const yieldBox = el.id === "eYield";
+    if (!yieldBox && !UNITS_ON) return;
+    const shown = el.value, f = fold(shown);
+    const back = yieldBox ? (BACK_YIELD.get(f) ?? (L === 1 && el.dataset.i18nStored && f === fold(showYield(el.dataset.i18nStored)) ? el.dataset.i18nStored : undefined))
+      : BACK_UNIT.get(f);
+    if (back === undefined) { el.dataset.i18nShown = shown; return; }
+    const start = el.selectionStart;
+    el.value = back;                       // app.js's own handler runs next and keeps this
+    setTimeout(() => { el.value = shown; el.dataset.i18nShown = shown; try { el.setSelectionRange(start, start); } catch { /* */ } });
+  }, true);
+
   /* -------------------------------------------------------- translating */
   const DICT = new Map();
   if (L >= 0) for (const p of PHRASES) DICT.set(p[0], p[1 + L]);
@@ -633,6 +703,10 @@
     if (!el || el.closest("script, style")) return;
     if (el.closest(UNIT_HOME)) { unitsNode(n); return; }
     if (el.closest(MINE)) return;
+    const yw = el.closest(".stepper .u") && yieldWord(norm(n.data));
+    if (yw) { n.data = yw; return; }
+    // the editor's "Makes 3 · of servings": "of" reads as the yield's label there
+    if (norm(n.data) === "of" && el.closest("label.field")) { const w = ["Unidad", "単位"][L]; if (w && n.data !== w) n.data = w; return; }
     const short = el.closest(".side-foot") && SHORT.get(norm(n.data));
     const t = short ? n.data.replace(norm(n.data), short) : trNode(n.data);
     if (t !== n.data) { n.data = t; if (DEBUG) made.add(norm(t)); }
@@ -654,6 +728,8 @@
     }
   }
   function doAttrs(el) {
+    if (el.matches && el.matches("#eYield, input.unit")) editBox(el);
+    else if (el.matches && el.matches("datalist#yields, datalist#units")) suggestions(el);
     if (el.closest && el.closest(MINE) && !/^(INPUT|TEXTAREA)$/.test(el.tagName)) return;
     for (const a of ATTRS) {
       const v = el.getAttribute(a);
