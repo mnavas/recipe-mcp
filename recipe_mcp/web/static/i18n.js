@@ -626,7 +626,8 @@
   const UNIT_RE = new RegExp(`(^|[\\s\\d½¼¾⅓⅔⅛⅜⅝⅞])(${[...UNIT_MAP.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/ /g, "\\s")).join("|")})(?=$|[\\s.,;)])`, "gi");
   // "1 ½ cups" → "1 ½ tazas" · ja: "大さじ1 ½", "2かけ"
   function unitsInText(s, amount) {
-    if (!UNITS_ON || L < 0) return s;
+    if (!UNITS_ON) return s;
+    if (L < 0) return enText(s);
     if (LANG === "ja") {
       const m = s.match(/^(≈\s*)?([\d½¼¾⅓⅔⅛⅜⅝⅞.,/ ]+?)\s*(cups?|tbsp|tablespoons?|tsp|teaspoons?)$/i);
       if (m) return `${m[1] || ""}${unitWord(m[3])}${m[2].trim()}`;
@@ -650,15 +651,33 @@
     const u = UNITS.find((x) => x[0].includes(en));
     if (u) [u[1], u[2]].forEach((w) => BACK_UNIT.set(fold(w), en));
   }
+  // English: units a recipe has in Spanish or Japanese ("taza", "diente", "al gusto", "大さじ")
+  // shown the app's own way ("cup", "clove", "to taste"), plural by the amount
+  function enUnit(word, amount) {
+    const en = BACK_UNIT.get(fold(word));
+    if (!en) return null;
+    if (en === "count") return "";
+    const u = UNITS.find((x) => x[0][0] === en);
+    const many = u && u[0][1] && !INVARIANT.has(en) && amountOf(amount) > 1;
+    return many ? u[0][1] : en;
+  }
+  // the Spanish and Japanese unit words, as written, for finding them in "1 ½ tazas"
+  const FOREIGN = [...new Set([...EDIT_UNITS.flatMap((x) => [x[1], x[2]]), ...UNITS.flatMap((x) => [x[1], x[2], x[3]])])]
+    .filter((w) => w && !UNIT_MAP.has(w.toLowerCase()));
+  const escRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s");
+  const FOREIGN_RE = new RegExp(`(^|[\\s\\d½¼¾⅓⅔⅛⅜⅝⅞])(${FOREIGN.sort((x, y) => y.length - x.length).map(escRe).join("|")})(?=$|[\\s,;)]|(?<=\\.))`, "gi");
+  const enText = (s) => s.replace(FOREIGN_RE, (all, pre, w, at) => { const t = enUnit(w, s.slice(0, at + pre.length)); return t === null ? all : pre + t; });
   // Japanese counters are shared (枚 is cookie and pizza): keep what the box already says
   // "Makes 4 · porciones": the box shows the plural
   const showYield = (v) => { const y = YIELDS.find((x) => x[0] === v || x[1] === v); return y ? yieldWord(y[1]) : null; };
   const showUnit = (v) => { const u = EDIT_UNITS.find((x) => x[0] === v || (v === "cups" && x[0] === "cup")); return u ? u[1 + L] : null; };
   function editBox(el) {
-    if (L < 0 || el.dataset.i18nShown === el.value) return;
+    if (el.dataset.i18nShown === el.value) return;
     const yieldBox = el.id === "eYield";
     if (!yieldBox && !UNITS_ON) return;
-    const t = yieldBox ? showYield(el.value) : showUnit(el.value);
+    if (L < 0 && yieldBox) return;
+    // in English a unit box shows the app's word for a unit typed in Spanish or Japanese
+    const t = L < 0 ? BACK_UNIT.get(fold(el.value)) : yieldBox ? showYield(el.value) : showUnit(el.value);
     if (t && t !== el.value) { el.dataset.i18nStored = el.value; el.value = t; }
     el.dataset.i18nShown = el.value;
   }
@@ -746,8 +765,14 @@
     const small = n.parentElement.tagName === "SMALL";
     // a unit alone in <small>: its amount is the text beside it
     const amount = small && amt ? [...amt.childNodes].filter((c) => c.nodeType === 3).map((c) => c.data).join(" ") : undefined;
-    const t = small ? (unitWord(norm(n.data).replace(/\s+/g, " "), amount) ?? n.data) : unitsInText(n.data);
+    const word = norm(n.data).replace(/\s+/g, " ");
+    const t = small ? ((L < 0 ? enUnit(word, amount) : unitWord(word, amount)) ?? n.data) : unitsInText(n.data);
     if (t !== n.data) n.data = t;
+    // "al gusto" written by hand reaches the page as "0 al gusto": no amount, like "to taste"
+    if (small && amt && (BACK_UNIT.get(fold(n.data)) === "to taste" || norm(n.data) === "to taste")) {
+      const zero = [...amt.childNodes].find((c) => c.nodeType === 3 && c.data.trim() === "0");
+      if (zero) zero.data = "";
+    }
     // ja: 大さじ / 小さじ / カップ go before the number: move <small> in front
     if (LANG === "ja" && amt && n.parentElement.tagName === "SMALL" && ["カップ", "大さじ", "小さじ"].includes(n.data.trim())) {
       const small = n.parentElement;
@@ -788,7 +813,7 @@
       <div class="lang-pick"><select class="in i18n-keep" id="stLang">${LANGS.map(([k, l]) => `<option value="${k}" ${k === LANG ? "selected" : ""}>${l}</option>`).join("")}</select></div>`;
     after.after(row);
     const sel = row.querySelector("#stLang"), box = row.querySelector("#stLangUnits");
-    const sync = () => { box.disabled = sel.value === "en"; };
+    const sync = () => {};
     sel.onchange = sync; box.onchange = sync; sync();
     // applied when Settings closes (Done, ×, Esc), like the dialog's other settings
     const dlg = row.closest("dialog");
