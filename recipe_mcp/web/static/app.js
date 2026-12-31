@@ -1390,13 +1390,14 @@ function saveTimers() { store.set("cb-timers", timers); }
 function bindTimerChips(root, recipeName) {
   $$(".tchip", root).forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
-    startTimer(Number(b.dataset.sec), b.dataset.label, recipeName);
+    startTimer(Number(b.dataset.sec), b.dataset.label, recipeName, Number(b.dataset.max) || 0);
   }));
 }
-function startTimer(sec, label, sub) {
+// a range ("35-40 min") rings at the short end to check it, and can keep going to the long end
+function startTimer(sec, label, sub, max = 0) {
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* no audio */ }
   if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
-  timers.push({ id: Date.now() + Math.random(), label, sub, total: sec, end: Date.now() + sec * 1000, paused: null, ringing: false });
+  timers.push({ id: Date.now() + Math.random(), label, sub, total: sec, max: max > sec ? max : 0, end: Date.now() + sec * 1000, paused: null, ringing: false });
   saveTimers();
   renderTimers();
   toast(`Timer started · ${label}`);
@@ -1425,7 +1426,7 @@ function renderTimers() {
       t.ringing = true; saveTimers();
       try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 300]); } catch { /* */ }
       if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
-        try { new Notification(`${t.label} — time's up`, { body: t.sub || "Cookbook timer", icon: "/static/icon.svg" }); } catch { /* */ }
+        try { new Notification(t.max && !t.extended ? `${t.label} — check it` : `${t.label} — time's up`, { body: t.sub || "Cookbook timer", icon: "/static/icon.svg" }); } catch { /* */ }
       }
     }
     anyRing ||= t.ringing;
@@ -1440,15 +1441,19 @@ function renderTimers() {
   box.dataset.sig = sig;
   box.innerHTML = timers.map((t) => {
     const left = t.paused != null ? t.paused : t.end - now;
+    const more = t.ringing && t.max && !t.extended ? t.max - t.total : 0;   // seconds to the long end
     return `<div class="timer ${t.ringing ? "ring" : ""} ${t.paused != null ? "paused" : ""}" data-id="${t.id}">
       ${ic(t.ringing ? "flame" : "timer")}
-      <div class="grow"><div class="clock">${t.ringing ? "Time's up" : fmtClock(left)}</div><div class="lb">${esc(t.label)}${t.sub ? " · " + esc(t.sub) : ""}</div></div>
+      <div class="grow"><div class="clock">${t.ringing ? (more ? "Check it" : "Time's up") : fmtClock(left)}</div><div class="lb">${esc(t.label)}${t.sub ? " · " + esc(t.sub) : ""}</div></div>
+      ${more ? `<button class="tm" title="Keep going to the long end" style="width:auto;padding:0 9px;font-weight:600">+${more < 60 ? `${more} s` : `${Math.round(more / 60)} min`}</button>` : ""}
       ${t.ringing ? "" : `<button class="tp" title="${t.paused != null ? "Resume" : "Pause"}">${ic(t.paused != null ? "play" : "pause", "s")}</button>`}
       <button class="tx" title="${t.ringing ? "Stop" : "Cancel"}">${ic(t.ringing ? "check" : "x", "s")}</button></div>`;
   }).join("");
   $$(".timer", box).forEach((el) => {
     const t = timers.find((x) => String(x.id) === el.dataset.id);
     $(".tx", el).onclick = () => { timers = timers.filter((x) => x !== t); saveTimers(); renderTimers(); };
+    const tm = $(".tm", el);
+    if (tm) tm.onclick = () => { t.end = Date.now() + (t.max - t.total) * 1000; t.total = t.max; t.ringing = false; t.extended = true; saveTimers(); renderTimers(); };
     const tp = $(".tp", el);
     if (tp) tp.onclick = () => { if (t.paused != null) { t.end = Date.now() + t.paused; t.paused = null; } else { t.paused = t.end - Date.now(); } saveTimers(); renderTimers(); };
   });

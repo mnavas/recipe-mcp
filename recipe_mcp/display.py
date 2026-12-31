@@ -296,25 +296,45 @@ def _factor(recipe: dict, factor=None, servings=None, weight=None) -> tuple[floa
     return f, {"factor": f}
 
 
+_TNUM = r"\d+(?:[.,]\d+)?"
+# English, Spanish and Japanese units; a Latin unit must end its word ("2 m" or "5 minutes" in "5 minutos" don't count twice)
+_TUNIT = (r"(?:hours?|hrs?|h|horas?|hs|minutes?|mins?|minutos?|seconds?|secs?|segundos?|seg|"
+          r"時間|分|秒)(?![a-záéíóúñ])")
+# "4-6 h", "4 to 6 h", "20 a 30 minutos", "1 o 2 horas", "45 min - 1 h", "20〜30分"
 TIMER_RE = re.compile(
-    r"(?P<a>\d+(?:[.,]\d+)?)(?:\s*(?:-|–|to)\s*(?P<b>\d+(?:[.,]\d+)?))?\s*"
-    r"(?P<u>hours?|hrs?|h|minutes?|mins?|seconds?|secs?)\b",
+    rf"(?P<a>{_TNUM})(?:\s*(?P<ua>{_TUNIT}))?"
+    rf"(?:\s*(?:-|–|—|~|〜|\bto\b|\bor\b|\ba\b|\bo\b)\s*(?P<b>{_TNUM}))?\s*(?P<u>{_TUNIT})",
     re.IGNORECASE)
 
 
+def _tmult(u: str) -> int:
+    u = u.lower()
+    if u.startswith("h") or u == "時間":
+        return 3600
+    if u.startswith("s") or u == "秒":
+        return 1
+    return 60
+
+
 def timers(text: str) -> list[dict]:
-    """'Bulk ferment 4-6 h, rest 30 min' -> [{label, seconds, max_seconds}]."""
+    """'Bulk ferment 4-6 h, rest 30 min' -> [{label, seconds, max_seconds}].
+
+    A range ("4-6 h", "45 min - 1 h", "20 a 30 minutos") gives the short end in
+    seconds and the long end in max_seconds.
+    """
     out = []
     for m in TIMER_RE.finditer(text):
-        u = m["u"].lower()
-        mult = 3600 if u.startswith("h") else 1 if u.startswith("s") else 60
         a = float(m["a"].replace(",", "."))
-        b = float(m["b"].replace(",", ".")) if m["b"] else None
-        sec = int(a * mult)
-        if sec <= 0 or sec > 72 * 3600:
+        sec = int(a * _tmult(m["ua"] or m["u"]))
+        mx = int(float(m["b"].replace(",", ".")) * _tmult(m["u"])) if m["b"] else None
+        if mx is not None and mx < sec:
+            sec, mx = mx, sec
+        if mx == sec:
+            mx = None
+        if sec <= 0 or (mx or sec) > 72 * 3600:
             continue
         out.append({"label": m.group(0).strip(), "seconds": sec,
-                    "max_seconds": int(b * mult) if b else None,
+                    "max_seconds": mx,
                     "start": m.start(), "end": m.end()})
     return out
 

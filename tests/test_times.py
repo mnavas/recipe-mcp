@@ -203,3 +203,23 @@ def test_range_saved_and_dropped(store):
     assert r["prep_minutes"] == 15 and "prep_max_minutes" not in r
     assert r["total_max_minutes"] == 120
     assert display.recipe_view(r)["times"]["total_minutes"]["text"] == "1–2 h"
+
+
+# -- step timers: ranges in English, Spanish and Japanese
+@pytest.mark.parametrize("text,label,sec,mx", [
+    ("Bulk ferment 4-6 h", "4-6 h", 4 * 3600, 6 * 3600),
+    ("Rest 4 to 6 hours", "4 to 6 hours", 4 * 3600, 6 * 3600),
+    ("Hornear 20 a 30 minutos", "20 a 30 minutos", 1200, 1800),
+    ("Dejar reposar 1 o 2 horas", "1 o 2 horas", 3600, 7200),
+    ("Bake 45 min - 1 h", "45 min - 1 h", 2700, 3600),
+    ("20〜30分焼く", "20〜30分", 1200, 1800),
+    ("Hornear durante 35 - 40 minutos a 180°C", "35 - 40 minutos", 2100, 2400),
+    ("cocinar 5 minutos", "5 minutos", 300, None),
+])
+def test_step_timer_ranges(text, label, sec, mx):
+    (t,) = display.timers(text)
+    assert (t["label"], t["seconds"], t["max_seconds"]) == (label, sec, mx)
+
+
+def test_step_timer_ignores_non_times():
+    assert display.timers("Heat to 180 °C for 2 m") == []

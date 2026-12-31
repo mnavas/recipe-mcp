@@ -269,6 +269,8 @@
     ["Resume", "Reanudar", "再開"],
     ["Stop", "Detener", "停止"],
     ["Time's up", "Se acabó el tiempo", "時間です"],
+    ["Check it", "Revisa", "確認"],
+    ["Keep going to the long end", "Seguir hasta el tiempo máximo", "最長の時間まで続ける"],
     ["Cookbook timer", "Temporizador de Cookbook", "Cookbook タイマー"],
 
     // settings
@@ -548,6 +550,8 @@
     [/^The link has a private key in it, so only people you give it to can open your cookbook \(and use Claude through it\)\. If it doesn't open on the phone, the computer's firewall may be blocking port (\d+)\.$/, (m) => `El enlace tiene una clave privada, así que solo quien lo reciba de ti puede abrir tu recetario (y usar Claude a través de él). Si no abre en el celular, puede que el firewall de la computadora esté bloqueando el puerto ${m[1]}.`, (m) => `リンクには秘密のキーが含まれているので、リンクを渡した人だけがクックブックを開けます（Claude も使えます）。スマートフォンで開けない場合、コンピューターのファイアウォールがポート ${m[1]} をブロックしている可能性があります。`],
     [/^Timer started · (.+)$/, (m) => `Temporizador iniciado · ${m[1]}`, (m) => `タイマー開始 · ${m[1]}`],
     [/^Start a (.+) timer$/, (m) => `Iniciar un temporizador de ${tr(m[1])}`, (m) => `${tr(m[1])}のタイマーを開始`],
+    [/^\+(\d+) (min|s)$/, (m) => `+${m[1]} ${m[2]}`, (m) => `+${m[1]}${m[2] === "s" ? "秒" : "分"}`],
+    [/^(.+) — check it$/, (m) => `${m[1]} — revisa`, (m) => `${m[1]} — 様子を見て`],
     [/^(.+) — time's up$/, (m) => `${m[1]} — se acabó el tiempo`, (m) => `${m[1]} — 時間です`],
     [/^Photo (\d+) of (\d+)$/, (m) => `Foto ${m[1]} de ${m[2]}`, (m) => `写真 ${m[1]}/${m[2]}`],
     [/^Add a photo of step (\d+)$/, (m) => `Agregar una foto del paso ${m[1]}`, (m) => `手順${m[1]}の写真を追加`],
