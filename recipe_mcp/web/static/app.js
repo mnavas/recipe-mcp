@@ -1411,7 +1411,7 @@ function fmtClock(ms) {
 // timer settings (Settings → Timers), kept in this browser
 const TIMER_DEFAULTS = { start: "min", tone: "chime", more: true };
 const timerPrefs = () => ({ ...TIMER_DEFAULTS, ...store.get("cb-timer", {}) });
-const TONES = [["chime", "Chime"], ["bell", "Bell"]];
+const TONES = [["chime", "Sound 1"], ["bell", "Sound 2"]];
 function beep(tone = timerPrefs().tone) {
   if (!audio) return;
   const t0 = audio.currentTime;
@@ -2062,7 +2062,7 @@ function openSettings() {
         <span class="seg" id="stUnits">${UNIT_SYSTEMS.map(([k, l]) => `<button data-u="${k}" class="${s.units === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
       <div class="setrow"><div class="grow"><div class="t">Look</div></div>
         <span class="seg" id="stTheme">${[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button data-t="${k}" class="${theme === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
-      <div class="setrow"><div class="grow"><div class="t">Timers with a range</div><div class="s">For “35-40 min”: count to the shortest time and check it, or straight to the longest</div></div>
+      <div class="setrow"><div class="grow"><div class="t">Timers with a range</div><div class="s">Choose whether they start with the shorter or the longer time. With the shorter, when it rings you can add what's left up to the longer.</div></div>
         <span class="seg" id="stTStart">${[["min", "Shortest"], ["max", "Longest"]].map(([k, l]) => `<button data-v="${k}" class="${timerPrefs().start === k ? "on" : ""}">${l}</button>`).join("")}</span></div>
       <div class="setrow"><div class="grow"><div class="t">Alarm sound</div><div class="s">What a timer plays when it's done</div></div>
         <span class="seg" id="stTone">${TONES.map(([k, l]) => `<button data-v="${k}" class="${timerPrefs().tone === k ? "on" : ""}">${l}</button>`).join("")}</span>
